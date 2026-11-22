@@ -1,0 +1,35 @@
+#!/bin/sh
+# Refuses commit messages that don't follow Conventional Commits
+# (https://www.conventionalcommits.org): "type(scope)!: description".
+# Enable with: git config core.hooksPath .githooks
+set -eu
+
+# The first line that isn't a comment is the header.
+header=$(grep -v '^#' "$1" | sed -n '/./{p;q;}')
+
+# Git's own generated messages are left alone.
+case "$header" in
+    'Merge '* | 'Revert "'* | 'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+esac
+
+types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+if ! printf '%s\n' "$header" | grep -Eq "^($types)(\([a-z0-9-]+\))?!?: [^ ].*[^.]$"; then
+    cat >&2 <<EOF
+commit-msg: not a Conventional Commits header:
+  $header
+
+Expected "type(scope): description", for example:
+  feat(api): add the RSVP webhook
+  fix: keep the old session when login fails
+
+Types: $(echo "$types" | sed 's/|/, /g')
+The scope is optional, lowercase; "!" before ":" marks a breaking change.
+The description has no trailing full stop.
+EOF
+    exit 1
+fi
+
+if [ "${#header}" -gt 72 ]; then
+    echo "commit-msg: header is ${#header} characters; keep it to 72 or fewer." >&2
+    exit 1
+fi
