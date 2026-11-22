@@ -1,0 +1,189 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use DI\Container;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\TestCase as BaseTestCase;
+use Psr\Http\Message\ResponseInterface;
+use SweetnLeo\Den\App;
+use SweetnLeo\Den\Auth\Migrations;
+use SweetnLeo\Den\Config;
+use SweetnLeo\Den\Database\Database;
+use SweetnLeo\Den\Database\Migrator;
+use SweetnLeo\Den\Kernel;
+
+abstract class TestCase extends BaseTestCase
+{
+    public const string API_URL = 'https://api.test';
+    public const string ORIGIN = 'https://app.test';
+
+    /** The minimal app Den's tests boot: Den's auth routes and no container overrides. */
+    private const string FIXTURE = __DIR__ . '/Fixture';
+
+    private string $dbPath;
+    protected App $app;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $path = tempnam(sys_get_temp_dir(), 'den-test-');
+        if ($path === false) {
+            throw new \RuntimeException('Could not create a temporary database file');
+        }
+        $this->dbPath = $path;
+
+        $this->app = $this->bootApp();
+
+        $migrator = $this->app->container()->get(Migrator::class);
+        $migrator->enableWal();
+        $migrator->migrate(sources: ['den-auth' => Migrations::DIR]);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (['', '-wal', '-shm'] as $suffix) {
+            if (is_file($this->dbPath . $suffix)) {
+                unlink($this->dbPath . $suffix);
+            }
+        }
+
+        parent::tearDown();
+    }
+
+    /**
+     * Boot an app against this test's database. Each call gets a fresh container,
+     * so a second app can swap services before it handles its first request.
+     */
+    protected function bootApp(): App
+    {
+        $config = new Config(
+            databasePath: $this->dbPath,
+            appUrl: self::API_URL,
+            originUrl: self::ORIGIN,
+        );
+
+        return new Kernel(self::FIXTURE, $config)->boot();
+    }
+
+    /**
+     * Insert a user with only the columns Den's auth migrations create.
+     */
+    public function createUser(string $email, string $password): int
+    {
+        $database = $this->database();
+
+        $statement = $database->prepare(
+            'INSERT INTO users (email, created_at, password_hash)
+                VALUES (:email, :created_at, :password_hash)'
+        );
+        $statement->execute([
+            'email' => $email,
+            'created_at' => time(),
+            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+        ]);
+
+        return (int) $database->lastInsertId();
+    }
+
+    /**
+     * @param array<string, mixed>|null $json
+     * @param array<string, string> $cookies
+     * @param array<string, string> $headers
+     */
+    public function send(
+        string $method,
+        string $path,
+        ?array $json = null,
+        array $cookies = [],
+        array $headers = [],
+        ?App $app = null,
+    ): ResponseInterface {
+        $headers += ['Origin' => self::ORIGIN];
+
+        $body = '';
+        if ($json !== null) {
+            $body = json_encode($json, JSON_THROW_ON_ERROR);
+            $headers += ['Content-Type' => 'application/json'];
+        }
+
+        $request = new ServerRequest($method, $path, $headers, $body, '1.1', ['REMOTE_ADDR' => '127.0.0.1'])
+            ->withCookieParams($cookies);
+
+        return ($app ?? $this->app)->handle($request);
+    }
+
+    /**
+     * @return array{response: ResponseInterface, cookie: array<string, string>, csrf: string}
+     */
+    public function login(string $email, string $password, ?App $app = null): array
+    {
+        $response = $this->send('POST', '/auth/login', ['email' => $email, 'password' => $password], app: $app);
+        $body = $this->json($response);
+
+        return [
+            'response' => $response,
+            'cookie' => $this->sessionCookie($response),
+            'csrf' => (string) ($body['csrfToken'] ?? ''),
+        ];
+    }
+
+    /**
+     * The session cookie a response sets, ready to pass back as `cookies:`.
+     *
+     * @return array<string, string>
+     */
+    public function sessionCookie(ResponseInterface $response): array
+    {
+        $pair = explode(';', $response->getHeaderLine('Set-Cookie'), 2)[0];
+        if (!str_contains($pair, '=')) {
+            return [];
+        }
+        [$name, $value] = explode('=', $pair, 2);
+
+        return [$name => rawurldecode($value)];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function json(ResponseInterface $response): array
+    {
+        $decoded = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        if (!is_array($decoded)) {
+            throw new \UnexpectedValueException('Response body is not a JSON object');
+        }
+
+        return $decoded;
+    }
+
+    public function countRows(string $table): int
+    {
+        return (int) $this->database()->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+    }
+
+    /**
+     * Replace a container entry. Only works before the app has resolved anything
+     * that depends on it, so use it on a fresh app from bootApp().
+     */
+    public function swap(string $id, object $instance, App $app): void
+    {
+        $container = $app->container();
+        if (!$container instanceof Container) {
+            throw new \LogicException('swap() needs a PHP-DI container');
+        }
+
+        $container->set($id, $instance);
+    }
+
+    /**
+     * The database the app under test is using.
+     */
+    public function database(): Database
+    {
+        return $this->app->container()->get(Database::class);
+    }
+}

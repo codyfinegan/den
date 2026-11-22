@@ -12,6 +12,7 @@
     "php-di/php-di": "^7.1"
   },
   "require-dev": {
+    "pestphp/pest": "^5.3",
     "phpstan/phpstan": "^2.2",
     "squizlabs/php_codesniffer": "^4.0"
   },
@@ -20,7 +21,29 @@
       "SweetnLeo\\Den\\": "src/"
     }
   },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
   "config": {
-    "sort-packages": true
+    "sort-packages": true,
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  },
+  "archive": {
+    "exclude": [
+      "/vendor",
+      "/composer.lock",
+      "/.cache",
+      "/.idea"
+    ]
+  },
+  "scripts": {
+    "lint": "phpcs",
+    "lint:fix": "phpcbf",
+    "analyse": "phpstan analyse",
+    "test": "pest"
   }
 }

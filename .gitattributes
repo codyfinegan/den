@@ -1,0 +1,11 @@
+# Left out of the archives Composer downloads for tagged releases,
+# so apps get only what runs.
+/tests              export-ignore
+/stubs              export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/.dockerignore      export-ignore
+/.phpstorm.meta.php export-ignore
+/phpunit.xml        export-ignore
+/phpcs.xml.dist     export-ignore
+/phpstan.neon.dist  export-ignore

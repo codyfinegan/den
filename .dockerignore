@@ -1,0 +1,8 @@
+# Apps build with this directory as a named context ("den") so composer can
+# install it as a path repository; none of these belong in that install.
+.git
+.idea
+.cache
+vendor
+composer.lock
+tests
