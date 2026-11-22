@@ -1,0 +1,8 @@
+<?php
+
+class PDO {
+    /**
+     * @phpstan-impure
+     */
+    public function inTransaction(): bool {}
+}
