@@ -1,0 +1,269 @@
+# Den
+
+A small PSR-15 JSON API framework with a kernel, error handling, CORS, SQLite, migrations and cookie-session auth.
+
+Den is built on [league/route](https://route.thephpleague.com), [PHP-DI](https://php-di.org) and
+[nyholm/psr7](https://github.com/Nyholm/psr7). It's on `0.x`, so expect the API to move:
+a breaking change bumps the minor version (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+
+## Requirements
+
+- PHP 8.5 with pdo_sqlite
+- SQLite in WAL mode, which Den turns on itself
+
+## Installing
+
+Currently in development, the way to use this project is to create a
+Composer `path` repository pointed at this project. Then require `sweetnleo/den` at `@dev`.
+
+```json
+{
+  "repositories": [
+    { "type": "path", "url": "/den" }
+  ],
+  "require": {
+    "sweetnleo/den": "@dev"
+  }
+}
+```
+
+Composer symlinks a path repository into `vendor/`, so edits to Den show up in the app straight away.
+If the app runs in Docker, mount the Den checkout at the same path (`/den` above) in every container
+that runs Composer or PHP. For an image build, pass the checkout in as a build context and set
+`COMPOSER_MIRROR_PATH_REPOS=1` on `composer install`, so Den is copied into the image rather than
+symlinked to a path that won't exist there.
+
+## Project layout
+
+`Kernel` takes the app's base directory and expects:
+
+```
+config/routes.php      returns fn (Router $r): void
+config/container.php   returns an array of PHP-DI definitions (may be empty)
+public/index.php       new Kernel(<base dir>)->boot()->run()
+bin/migrate.php        runs the migrator (see Migrations)
+migrations/            the app's own .sql files
+```
+
+Den loads its own container definitions first and the app's `config/container.php` after them,
+so the app can override anything Den binds.
+
+A minimal `public/index.php`:
+
+```php
+<?php
+
+require __DIR__ . '/../vendor/autoload.php';
+
+try {
+    new \SweetnLeo\Den\Kernel(__DIR__ . '/..')
+        ->boot()
+        ->run();
+} catch (\Throwable $exception) {
+    // Boot failed (for example a missing env var): log it and answer like any other 500.
+    error_log((string) $exception);
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json');
+    }
+    echo '{"status_code": 500, "reason_phrase": "Internal Server Error"}';
+}
+```
+
+## Configuration
+
+| Var             | Required | Meaning                                                  |
+| --------------- | -------- | -------------------------------------------------------- |
+| `DATABASE_PATH` | yes      | the SQLite file                                          |
+| `APP_URL`       | yes      | the API's own URL                                        |
+| `ORIGIN_URL`    | yes      | the single frontend origin CORS allows                   |
+| `COOKIE_NAME`   | no       | `__Host-session` when unset; must start with `__Host-`   |
+
+`Config::fromEnv()` reads these and throws, naming every missing variable, if a required one is
+unset or empty. `Kernel` builds it at boot, so a misconfigured app fails on start rather than on
+its first request. Tests can pass a `Config` to `Kernel` directly instead.
+
+Apps add their own settings with their own config class (registered in `config/container.php` so it's
+checked at boot). Register it as a value, not a factory closure, so it's built when the container is,
+and use `Env::requireEnvVars()` for the same missing-variable check:
+
+```php
+// config/container.php
+return [
+    AppConfig::class => \DI\value(AppConfig::fromEnv()),
+];
+```
+
+## Routes
+
+The minimal routes.php setup.
+
+- `GET /me` behind `SessionMiddleware`
+- `POST /auth/login`
+- `POST /auth/logout` behind `SessionMiddleware`
+- `JsonParseMiddleware` on the router
+
+```php
+use League\Route\RouteGroup;
+use League\Route\Router;
+use SweetnLeo\Den\Auth\Http\LoginController;
+use SweetnLeo\Den\Auth\Http\LogoutController;
+use SweetnLeo\Den\Auth\Http\MeController;
+use SweetnLeo\Den\Auth\Http\SessionMiddleware;
+use SweetnLeo\Den\Http\Middleware\JsonParseMiddleware;
+
+return static function (Router $r): void {
+    $r->group('', function (RouteGroup $group) {
+        $group->get('/me', MeController::class);
+    })
+        ->lazyMiddleware(SessionMiddleware::class);
+
+    $r->group('/auth', function (RouteGroup $group) {
+        $group->post('/login', LoginController::class);
+        $group->post('/logout', LogoutController::class)
+            ->lazyMiddleware(SessionMiddleware::class);
+    });
+
+    $r->lazyMiddleware(JsonParseMiddleware::class);
+};
+```
+
+Put any route that needs a signed-in user behind `SessionMiddleware`. Inside its controller,
+`Session::fromRequest($request)` returns the session, and `$session->identity` the user's id and email.
+
+## Migrations
+
+`Migrator::migrate()` takes an ordered map of source name to directory. Den's own migrations come
+first, because they create the tables the app's migrations build on:
+
+```php
+<?php
+// bin/migrate.php
+
+declare(strict_types=1);
+
+use SweetnLeo\Den\Auth\Migrations;
+use SweetnLeo\Den\Database\Migrator;
+use SweetnLeo\Den\Kernel;
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+$migrator = new Kernel(__DIR__ . '/..')->container()->get(Migrator::class);
+
+try {
+    $migrator->enableWal();
+} catch (\RuntimeException $e) {
+    fwrite(STDERR, $e->getMessage() . PHP_EOL);
+    exit(1);
+}
+
+$migrator->migrate(sources: [
+    'den-auth' => Migrations::DIR,
+    'app' => __DIR__ . '/../migrations',
+]);
+```
+
+- Each source's `*.sql` files run in name order, so number them: `001_users.sql`, `002_…`.
+- Each file runs once, in its own `BEGIN IMMEDIATE` transaction, and is recorded in a `migrations`
+  table by source and file name. A file that fails is rolled back completely and not recorded.
+- Two processes migrating at once (for example two containers starting together) don't both apply
+  a file: the check runs inside the write lock.
+- Never rename or edit a file once it has run anywhere; add a new one instead.
+- Call `enableWal()` before `migrate()`. It throws if SQLite can't switch to WAL mode.
+
+## Auth
+
+### Tables
+
+Den's `den-auth` migrations create:
+
+| Table            | Columns                                                                  |
+| ---------------- | ------------------------------------------------------------------------ |
+| `users`          | `id`, `email` (unique, case-insensitive), `password_hash` (null = no password login), `created_at`, `last_login_at` |
+| `sessions`       | `token_hash`, `user_id`, `csrf_token`, `created_at`, `last_seen_at`, `expires_at` |
+| `login_attempts` | `key`, `attempted_at`                                                    |
+
+Apps add their own user columns in their own migrations, for example
+`ALTER TABLE users ADD COLUMN name TEXT;`. Den only reads and writes the columns above. It doesn't
+create users either: insert them with your own command or migration, using `password_hash()`.
+
+### Sessions and the cookie
+
+- Login sets a cookie with a `__Host-` name, `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`.
+  The prefix makes browsers refuse it unless it's host-only and secure, so it can't leak to other
+  subdomains.
+- Only a SHA-256 hash of the token is stored, so a copy of the database can't be used to sign in.
+- A session expires after 30 days without use, and 1 year after login at the most. Each request
+  extends it, writing to the database at most once an hour.
+- Logging in while already signed in replaces the old session.
+
+### CSRF
+
+Login and `/me` return a `csrfToken`. The client keeps it in memory and sends it as an
+`X-CSRF-Token` header on every request that isn't `GET`, `HEAD` or `OPTIONS`; `SessionMiddleware`
+answers `403` without it.
+
+### Throttling
+
+Failed logins are counted per email (5) and per IP (20) over a 15-minute window. Once either limit
+is reached, login answers `429` with `Retry-After: 900`, even for the right password. A successful
+login clears the email's count.
+
+### Responses
+
+| Request              | Result                                                              |
+| -------------------- | ------------------------------------------------------------------- |
+| `POST /auth/login`   | `200` with the session body and the cookie; `401` for wrong or missing credentials; `429` when throttled |
+| `GET /me`            | `200` with the session body; `401` without a valid session          |
+| `POST /auth/logout`  | `204`, clearing the cookie; `401` without a session; `403` without the CSRF token |
+
+Treat any `401` as "signed out" on the client.
+
+## Customising the session body
+
+Login and `/me` both return:
+
+```json
+{ "csrfToken": "…", "expiresAt": 1797805743, "user": { "id": 1, "email": "user@example.test" } }
+```
+
+To add fields, implement `SweetnLeo\Den\Auth\Http\SessionResponder` and bind it in the app's
+`config/container.php`:
+
+```php
+return [
+    SessionResponder::class => \DI\get(AppSessionResponder::class),
+];
+```
+
+- **Keep Den's keys where they are and only add new ones**, normally under `user`, so a frontend
+  written against Den's default keeps working.
+- Return a DTO with public properties, not a domain object: it's encoded with `json_encode`.
+- A responder can throw an HTTP exception (for example `ForbiddenException` for a disabled
+  account) to reject a login. The whole login is then rolled back, and any session the request
+  arrived with is kept.
+
+## Other building blocks
+
+- **Errors.** League route's HTTP exceptions become JSON responses with their status, such as
+  `{"status_code": 404, "reason_phrase": "Not Found"}`. Any other exception is logged and becomes
+  a `500` with no details.
+- **CORS.** One allowed origin (`ORIGIN_URL`), with credentials. Preflights are answered with the
+  allowed methods (`GET, POST, PUT, PATCH, DELETE`) and headers (`Content-Type, X-CSRF-Token`). Any
+  request other than `GET`, `HEAD` or `OPTIONS` from another origin is refused with `403` before it
+  reaches a route. Requests without an `Origin` header, such as server-to-server webhooks, pass
+  through.
+- **JSON bodies.** `JsonParseMiddleware` parses `application/json` request bodies into
+  `getParsedBody()`; an empty body becomes `[]`. Malformed JSON, or JSON that isn't an object or
+  array, gets a `400`. Other content types pass through untouched.
+- **Transactions.** `Database::transaction(fn () => …)` runs the callback inside `BEGIN IMMEDIATE`,
+  commits, and returns its result, or rolls back and rethrows. Transactions don't nest.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for running the tests and tools in Docker, and for the
+commit message convention.
+
+## License
+
+MIT
