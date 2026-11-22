@@ -26,6 +26,9 @@ abstract class TestCase extends BaseTestCase
     private string $dbPath;
     protected App $app;
 
+    /** @var list<string> Directories from migrationDir(), removed in tearDown(). */
+    private array $tempDirs = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -51,7 +54,30 @@ abstract class TestCase extends BaseTestCase
             }
         }
 
+        foreach ($this->tempDirs as $dir) {
+            array_map('unlink', glob($dir . '/*') ?: []);
+            rmdir($dir);
+        }
+
         parent::tearDown();
+    }
+
+    /**
+     * A throwaway migrations directory holding the given files, removed after the test.
+     *
+     * @param array<string, string> $files file name => SQL
+     */
+    public function migrationDir(array $files): string
+    {
+        $dir = sys_get_temp_dir() . '/den-migrations-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $this->tempDirs[] = $dir;
+
+        foreach ($files as $name => $sql) {
+            file_put_contents($dir . '/' . $name, $sql);
+        }
+
+        return $dir;
     }
 
     /**
