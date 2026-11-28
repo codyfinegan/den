@@ -1,6 +1,7 @@
 <?php
 
 use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
@@ -9,6 +10,7 @@ use Psr\Http\Message\UploadedFileFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use SweetnLeo\Den\Auth\Http\IdentitySessionResponder;
 use SweetnLeo\Den\Auth\Http\SessionResponder;
+use SweetnLeo\Den\Clock\SystemClock;
 use SweetnLeo\Den\Config;
 use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Factory;
@@ -26,4 +28,6 @@ return [
     ),
 
     SessionResponder::class => \DI\get(IdentitySessionResponder::class),
+
+    ClockInterface::class => \DI\get(SystemClock::class),
 ];
