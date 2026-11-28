@@ -13,25 +13,42 @@ a breaking change bumps the minor version (see [CONTRIBUTING.md](CONTRIBUTING.md
 
 ## Installing
 
-Currently in development, the way to use this project is to create a
-Composer `path` repository pointed at this project. Then require `sweetnleo/den` at `@dev`.
+Den isn't on Packagist. Add its GitHub repository as a `vcs` repository and require a tagged
+release:
 
 ```json
 {
   "repositories": [
-    { "type": "path", "url": "/den" }
+    { "type": "vcs", "url": "https://github.com/codyfinegan/den" }
   ],
   "require": {
-    "sweetnleo/den": "@dev"
+    "sweetnleo/den": "^0.1"
   }
 }
 ```
 
-Composer symlinks a path repository into `vendor/`, so edits to Den show up in the app straight away.
-If the app runs in Docker, mount the Den checkout at the same path (`/den` above) in every container
-that runs Composer or PHP. For an image build, pass the checkout in as a build context and set
-`COMPOSER_MIRROR_PATH_REPOS=1` on `composer install`, so Den is copied into the image rather than
-symlinked to a path that won't exist there.
+On `0.x`, `^0.1` accepts `0.1.*` only, so it picks up fixes but never a breaking release. Moving to
+the next minor version (`^0.2`) is a deliberate change in the app's `composer.json`.
+
+Composer downloads the tag's archive, which leaves out Den's tests and tooling (see
+`.gitattributes`), so an image build needs nothing beyond `composer install`.
+
+### Working on Den and an app together
+
+To see Den edits in an app straight away, mount a Den checkout over the installed copy instead of
+changing the app's `composer.json`. With Docker Compose, in the app's dev-only override file:
+
+```yaml
+services:
+  php:
+    volumes:
+      - ./:/app
+      - ../den:/app/vendor/sweetnleo/den
+```
+
+Den's classes autoload from `vendor/sweetnleo/den/src` either way, so new classes need no
+`dump-autoload`. A change to Den's own `composer.json` (a new dependency or autoload rule) still needs
+a tagged release and `composer update sweetnleo/den` in the app.
 
 ## Project layout
 

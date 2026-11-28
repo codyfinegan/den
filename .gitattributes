@@ -2,6 +2,8 @@
 # so apps get only what runs.
 /tests              export-ignore
 /stubs              export-ignore
+/.githooks          export-ignore
+/CONTRIBUTING.md    export-ignore
 /.gitattributes     export-ignore
 /.gitignore         export-ignore
 /.dockerignore      export-ignore
