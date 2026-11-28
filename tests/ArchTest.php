@@ -13,3 +13,7 @@ arch('Den core does not depend on Den auth')
         'SweetnLeo\Den\Http',
     ])
     ->not->toUse('SweetnLeo\Den\Auth');
+
+arch('Runtime code does not use testing helpers')
+    ->expect(['SweetnLeo\Den\*'])
+    ->not->toUse('SweetnLeo\Den\Testing');

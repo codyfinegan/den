@@ -7,6 +7,7 @@ namespace Tests;
 use DI\Container;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase as BaseTestCase;
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseInterface;
 use SweetnLeo\Den\App;
 use SweetnLeo\Den\Auth\Migrations;
@@ -14,6 +15,7 @@ use SweetnLeo\Den\Config;
 use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Migrator;
 use SweetnLeo\Den\Kernel;
+use SweetnLeo\Den\Testing\FrozenClock;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -25,6 +27,7 @@ abstract class TestCase extends BaseTestCase
 
     private string $dbPath;
     protected App $app;
+    protected FrozenClock $clock;
 
     /** @var list<string> Directories from migrationDir(), removed in tearDown(). */
     private array $tempDirs = [];
@@ -32,6 +35,8 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        $this->clock = new FrozenClock();
 
         $path = tempnam(sys_get_temp_dir(), 'den-test-');
         if ($path === false) {
@@ -92,7 +97,11 @@ abstract class TestCase extends BaseTestCase
             originUrl: self::ORIGIN,
         );
 
-        return new Kernel(self::FIXTURE, $config)->boot();
+        $container = [
+            ClockInterface::class => $this->clock,
+        ];
+
+        return new Kernel(self::FIXTURE, $config, containerDefinitions: $container)->boot();
     }
 
     /**

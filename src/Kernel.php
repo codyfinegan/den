@@ -9,11 +9,15 @@ use DI\ContainerBuilder;
 use League\Route\Router;
 use Psr\Container\ContainerInterface;
 
-final class Kernel
+final readonly class Kernel
 {
+    /**
+     * @param array<string, mixed> $containerDefinitions
+     */
     public function __construct(
-        private readonly string $baseDir,
-        private readonly ?Config $config = null,
+        private string $baseDir,
+        private ?Config $config = null,
+        private array $containerDefinitions = [],
     ) {
     }
 
@@ -50,6 +54,7 @@ final class Kernel
             ->addDefinitions([Config::class => $config])
             ->addDefinitions(__DIR__ . '/../config/container.php')
             ->addDefinitions($this->baseDir . '/config/container.php')
+            ->addDefinitions($this->containerDefinitions)
             ->build();
     }
 }
