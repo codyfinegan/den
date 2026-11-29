@@ -12,7 +12,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use SweetnLeo\Den\Auth\CredentialsRepository;
 use SweetnLeo\Den\Auth\Identity;
-use SweetnLeo\Den\Auth\LoginThrottle;
+use SweetnLeo\Den\Auth\RateLimit;
+use SweetnLeo\Den\Auth\RateLimiter;
 use SweetnLeo\Den\Auth\SessionCookieService;
 use SweetnLeo\Den\Auth\SessionRepository;
 use SweetnLeo\Den\Database\Database;
@@ -24,10 +25,10 @@ final class LoginController
         private SessionRepository $sessionRepository,
         private SessionCookieService $sessionCookieService,
         private ResponseFactoryInterface $responseFactory,
-        private LoginThrottle $loginThrottle,
         private SessionResponder $sessionResponder,
         private Database $database,
         private ClockInterface $clock,
+        private RateLimiter $rateLimiter,
     ) {
     }
 
@@ -42,20 +43,25 @@ final class LoginController
         $email = $request->getParsedBody()['email'] ?? null;
         $password = $request->getParsedBody()['password'] ?? null;
         $ipAddress = $request->getServerParams()['REMOTE_ADDR'] ?? null;
+        $ipAddress = is_string($ipAddress) && $ipAddress !== '' ? $ipAddress : null;
         $now = $this->clock->now()->getTimestamp();
+        $emailLimit = RateLimit::loginEmail();
+        $ipLimit = RateLimit::loginIp();
 
         // Fail if we're missing a field
         if (empty($email) || empty($password) || !is_string($email) || !is_string($password)) {
-            $this->loginThrottle->recordFailure(now: $now, ip: $ipAddress);
+            $this->hitIp($ipLimit, $ipAddress, $now);
             throw new UnauthorizedException();
         }
 
-        if ($this->loginThrottle->tooManyAttempts($email, $ipAddress, $now)) {
-            throw new Exception(
-                429,
-                'Too Many Requests',
-                headers: ['Retry-After' => (string)LoginThrottle::WINDOW]
-            );
+        // Normalised so changing case or adding spaces can't dodge the limit
+        $emailKey = strtolower(trim($email));
+
+        if ($this->rateLimiter->tooMany($emailLimit, $emailKey, $now)) {
+            throw $this->tooManyRequests($emailLimit);
+        }
+        if ($ipAddress !== null && $this->rateLimiter->tooMany($ipLimit, $ipAddress, $now)) {
+            throw $this->tooManyRequests($ipLimit);
         }
 
         // Look up the user hash
@@ -67,7 +73,8 @@ final class LoginController
 
         // Now verify the password
         if (!password_verify($password, $passwordHash)) {
-            $this->loginThrottle->recordFailure(now: $now, email: $email, ip: $ipAddress);
+            $this->rateLimiter->hit($emailLimit, $emailKey, $now);
+            $this->hitIp($ipLimit, $ipAddress, $now);
             throw new UnauthorizedException();
         }
 
@@ -95,8 +102,10 @@ final class LoginController
             }
         );
 
-        $this->loginThrottle->clear($email);
-        $this->loginThrottle->prune($now);
+        // The IP keeps its count: one success shouldn't reset a spray across many emails
+        $this->rateLimiter->clear($emailLimit, $emailKey);
+        $this->rateLimiter->prune($emailLimit, $now);
+        $this->rateLimiter->prune($ipLimit, $now);
         $this->sessionRepository->purgeExpired($now);
 
         $response = $this->responseFactory->createResponse(200);
@@ -106,5 +115,21 @@ final class LoginController
         $response->getBody()->write(json_encode($body, JSON_THROW_ON_ERROR));
 
         return $response;
+    }
+
+    private function hitIp(RateLimit $ipLimit, ?string $ipAddress, int $now): void
+    {
+        if ($ipAddress !== null) {
+            $this->rateLimiter->hit($ipLimit, $ipAddress, $now);
+        }
+    }
+
+    private function tooManyRequests(RateLimit $limit): Exception
+    {
+        return new Exception(
+            429,
+            'Too Many Requests',
+            headers: ['Retry-After' => (string)$limit->window]
+        );
     }
 }

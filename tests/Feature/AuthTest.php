@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use League\Route\Http\Exception\ForbiddenException;
 use SweetnLeo\Den\Auth\Http\SessionResponder;
-use SweetnLeo\Den\Auth\LoginThrottle;
 use SweetnLeo\Den\Auth\Session;
 
 const USER_EMAIL = 'user@example.test';
@@ -190,7 +189,8 @@ describe('login throttle', function () {
         $response = $this->login(USER_EMAIL, USER_PASSWORD)['response'];
 
         expect($response->getStatusCode())->toBe(429)
-            ->and($response->getHeaderLine('Retry-After'))->toBe((string) LoginThrottle::WINDOW)
+            // The full 15-minute window; a literal so this survives LoginThrottle's removal.
+            ->and($response->getHeaderLine('Retry-After'))->toBe('900')
             ->and($response->hasHeader('Set-Cookie'))->toBeFalse();
     });
 
