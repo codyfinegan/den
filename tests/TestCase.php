@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Tests;
 
 use DI\Container;
+use LogicException;
 use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use SweetnLeo\Den\App;
 use SweetnLeo\Den\Auth\Migrations;
 use SweetnLeo\Den\Config;
@@ -16,6 +18,7 @@ use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Migrator;
 use SweetnLeo\Den\Kernel;
 use SweetnLeo\Den\Testing\FrozenClock;
+use UnexpectedValueException;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -26,8 +29,8 @@ abstract class TestCase extends BaseTestCase
     private const string FIXTURE = __DIR__ . '/Fixture';
 
     private string $dbPath;
-    protected App $app;
-    protected FrozenClock $clock;
+    public App $app;
+    public FrozenClock $clock;
 
     /** @var list<string> Directories from migrationDir(), removed in tearDown(). */
     private array $tempDirs = [];
@@ -40,7 +43,7 @@ abstract class TestCase extends BaseTestCase
 
         $path = tempnam(sys_get_temp_dir(), 'den-test-');
         if ($path === false) {
-            throw new \RuntimeException('Could not create a temporary database file');
+            throw new RuntimeException('Could not create a temporary database file');
         }
         $this->dbPath = $path;
 
@@ -89,7 +92,7 @@ abstract class TestCase extends BaseTestCase
      * Boot an app against this test's database. Each call gets a fresh container,
      * so a second app can swap services before it handles its first request.
      */
-    protected function bootApp(): App
+    public function bootApp(): App
     {
         $config = new Config(
             databasePath: $this->dbPath,
@@ -189,7 +192,7 @@ abstract class TestCase extends BaseTestCase
     {
         $decoded = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         if (!is_array($decoded)) {
-            throw new \UnexpectedValueException('Response body is not a JSON object');
+            throw new UnexpectedValueException('Response body is not a JSON object');
         }
 
         return $decoded;
@@ -208,7 +211,7 @@ abstract class TestCase extends BaseTestCase
     {
         $container = $app->container();
         if (!$container instanceof Container) {
-            throw new \LogicException('swap() needs a PHP-DI container');
+            throw new LogicException('swap() needs a PHP-DI container');
         }
 
         $container->set($id, $instance);
