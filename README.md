@@ -22,13 +22,14 @@ release:
     { "type": "vcs", "url": "https://github.com/codyfinegan/den" }
   ],
   "require": {
-    "sweetnleo/den": "^0.1"
+    "sweetnleo/den": "^0.2"
   }
 }
 ```
 
-On `0.x`, `^0.1` accepts `0.1.*` only, so it picks up fixes but never a breaking release. Moving to
-the next minor version (`^0.2`) is a deliberate change in the app's `composer.json`.
+On `0.x`, `^0.2` accepts `0.2.*` only, so it picks up fixes but never a breaking release. Moving to
+the next minor version (`^0.3`) is a deliberate change in the app's `composer.json`; see
+[Upgrading](#upgrading) for what each one needs.
 
 Composer downloads the tag's archive, which leaves out Den's tests and tooling (see
 `.gitattributes`), so an image build needs nothing beyond `composer install`.
@@ -148,6 +149,26 @@ return static function (Router $r): void {
 Put any route that needs a signed-in user behind `SessionMiddleware`. Inside its controller,
 `Session::fromRequest($request)` returns the session, and `$session->identity` the user's id and email.
 
+### Routes where signing in is optional
+
+For a route that works for everyone but shows more to signed-in users, use
+`OptionalSessionMiddleware` instead:
+
+```php
+$r->get('/sessions', SessionListController::class)
+    ->lazyMiddleware(OptionalSessionMiddleware::class);
+```
+
+- With a valid session cookie, the session is attached and extended just as `SessionMiddleware`
+  does. Without one, the request carries on with no session; it's never a `401`.
+- In the controller, `Session::tryFromRequest($request)` returns the session or `null`.
+  `Session::fromRequest()` still throws, so a route that forgot `SessionMiddleware` fails loudly.
+- A cookie that matches no session (expired, or logged out elsewhere) is cleared on the response,
+  so the browser stops sending it.
+- CSRF still applies whenever a session is found: a signed-in user's `POST` without the right
+  `X-CSRF-Token` gets a `403`, not a silent sign-out. A request with no session isn't
+  authenticated, so it has nothing to protect and passes.
+
 ## Migrations
 
 `Migrator::migrate()` takes an ordered map of source name to directory. Den's own migrations come
@@ -198,7 +219,7 @@ Den's `den-auth` migrations create:
 | ---------------- | ------------------------------------------------------------------------ |
 | `users`          | `id`, `email` (unique, case-insensitive), `password_hash` (null = no password login), `created_at`, `last_login_at` |
 | `sessions`       | `token_hash`, `user_id`, `csrf_token`, `created_at`, `last_seen_at`, `expires_at` |
-| `login_attempts` | `key`, `attempted_at`                                                    |
+| `rate_limit_hits` | `bucket`, `key_hash`, `hit_at` (see [Rate limiting](#rate-limiting))    |
 
 Apps add their own user columns in their own migrations, for example
 `ALTER TABLE users ADD COLUMN name TEXT;`. Den only reads and writes the columns above. It doesn't
@@ -222,9 +243,11 @@ answers `403` without it.
 
 ### Throttling
 
-Failed logins are counted per email (5) and per IP (20) over a 15-minute window. Once either limit
-is reached, login answers `429` with `Retry-After: 900`, even for the right password. A successful
-login clears the email's count.
+Failed logins are counted per email (5) and per IP (20) over a 15-minute window, using the
+`login.email` and `login.ip` buckets of the [rate limiter](#rate-limiting). Emails are lowercased and
+trimmed first, so changing case doesn't dodge the limit. A request missing a field counts against
+the IP only. Once either limit is reached, login answers `429` with `Retry-After: 900`, even for
+the right password. A successful login clears the email's count; the IP keeps its count.
 
 ### Responses
 
@@ -260,6 +283,63 @@ return [
   account) to reject a login. The whole login is then rolled back, and any session the request
   arrived with is kept.
 
+## Rate limiting
+
+`RateLimiter` counts hits per key in named buckets, over a sliding window. A bucket is a
+`RateLimit` with a name, a window in seconds and a maximum. Define an app's buckets as static
+constructors, since a PHP class constant can't hold an object:
+
+```php
+final class AppLimits
+{
+    public static function rsvpIp(): RateLimit
+    {
+        return new RateLimit(name: 'rsvp.ip', window: 3600, max: 30);
+    }
+}
+```
+
+Get `RateLimiter` from the container (or a constructor) and pass the bucket and the current time on
+each call:
+
+| Method                          | Does                                                          |
+| ------------------------------- | ------------------------------------------------------------- |
+| `tooMany($limit, $key, $now)`   | `true` once the key has `max` hits newer than `now - window`  |
+| `hit($limit, $key, $now)`       | records one hit                                               |
+| `clear($limit, $key)`           | forgets the key's hits in that bucket                         |
+| `prune($limit, $now)`           | deletes that bucket's hits older than its window              |
+
+- Check `tooMany()` before doing the work, and `hit()` when the attempt should count (a failure,
+  or every attempt, depending on what you're limiting).
+- Keys are stored only as a SHA-256 hash of bucket and key, so no email or IP sits in the table.
+  The limiter doesn't normalise keys: lowercase and trim emails yourself, as login does.
+- Bucket names are stored as plain text and mustn't contain `::`. Den's own start with `login.`.
+- Nothing prunes automatically yet. Login prunes its own buckets after each success; call
+  `prune()` for yours somewhere similar until Den has a scheduler.
+
+## Time and testing
+
+Den reads the time only through `Psr\Clock\ClockInterface`, bound to `SweetnLeo\Den\Clock\SystemClock`
+(UTC). Anything of the app's that needs "now" should take the clock in its constructor rather than
+calling `time()`, so tests can control it. Den stores times as unix seconds.
+
+`Kernel`'s third argument takes extra PHP-DI definitions, added after the app's
+`config/container.php`, so a test can replace anything before the container builds it.
+`SweetnLeo\Den\Testing\FrozenClock` is a clock that stays still until moved:
+
+```php
+$clock = new FrozenClock(); // 2026-01-01 00:00:00 UTC unless given a time
+$app = new Kernel($baseDir, $config, containerDefinitions: [
+    ClockInterface::class => $clock,
+])->boot();
+
+$clock->advance(new DateInterval('PT1H'));
+$clock->jump(new DateTimeImmutable('2027-06-01 09:00:00 UTC'));
+```
+
+Override definitions there, not with `$container->set()` after boot: PHP-DI keeps the instances it
+has already built, so a late `set()` misses them.
+
 ## Other building blocks
 
 - **Errors.** League route's HTTP exceptions become JSON responses with their status, such as
@@ -275,6 +355,20 @@ return [
   array, gets a `400`. Other content types pass through untouched.
 - **Transactions.** `Database::transaction(fn () => …)` runs the callback inside `BEGIN IMMEDIATE`,
   commits, and returns its result, or rolls back and rethrows. Transactions don't nest.
+
+## Upgrading
+
+### From 0.1 to 0.2
+
+1. Change the constraint to `"sweetnleo/den": "^0.2"` and run `composer update sweetnleo/den`.
+2. Run migrations. `den-auth`'s `004_rate_limit_hits.sql` drops `login_attempts` and creates
+   `rate_limit_hits`; any throttle counts in progress are lost, which only matters for 15 minutes.
+3. `LoginThrottle` is gone. Replace any use of it with `RateLimiter` and
+   `RateLimit::loginEmail()` / `RateLimit::loginIp()`.
+4. `LoginController`, `SessionMiddleware` and `Migrator` take new constructor arguments. Nothing
+   changes if the container builds them; code that constructs them by hand needs updating.
+5. Optionally, swap `time()` in your own code for the injected clock, and use `FrozenClock` in
+   tests.
 
 ## Development
 
