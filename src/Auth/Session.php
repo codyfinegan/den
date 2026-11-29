@@ -40,9 +40,19 @@ final class Session
 
     public static function fromRequest(ServerRequestInterface $request): Session
     {
-        $session = $request->getAttribute(Session::class);
+        $session = self::tryFromRequest($request);
         if (!$session instanceof Session) {
             throw new \LogicException('Route is missing SessionMiddleware');
+        }
+
+        return $session;
+    }
+
+    public static function tryFromRequest(ServerRequestInterface $request): ?Session
+    {
+        $session = $request->getAttribute(Session::class);
+        if (!$session instanceof Session) {
+            return null;
         }
 
         return $session;

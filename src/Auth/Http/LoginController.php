@@ -6,6 +6,7 @@ namespace SweetnLeo\Den\Auth\Http;
 
 use League\Route\Http\Exception;
 use League\Route\Http\Exception\UnauthorizedException;
+use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -26,6 +27,7 @@ final class LoginController
         private LoginThrottle $loginThrottle,
         private SessionResponder $sessionResponder,
         private Database $database,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -40,7 +42,7 @@ final class LoginController
         $email = $request->getParsedBody()['email'] ?? null;
         $password = $request->getParsedBody()['password'] ?? null;
         $ipAddress = $request->getServerParams()['REMOTE_ADDR'] ?? null;
-        $now = time();
+        $now = $this->clock->now()->getTimestamp();
 
         // Fail if we're missing a field
         if (empty($email) || empty($password) || !is_string($email) || !is_string($password)) {
