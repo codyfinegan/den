@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace SweetnLeo\Den\Database;
 
+use Psr\Clock\ClockInterface;
 use Throwable;
 
 final class Migrator
 {
     public function __construct(
         private Database $db,
+        private ClockInterface $clock,
     ) {
     }
 
@@ -81,6 +83,10 @@ final class Migrator
         $statement = $this->db->prepare(
             "INSERT INTO migrations (source, name, applied_at) VALUES (:source, :name, :applied_at)"
         );
-        $statement->execute(['source' => $source, 'name' => $name, 'applied_at' => time()]);
+        $statement->execute([
+            'source' => $source,
+            'name' => $name,
+            'applied_at' => $this->clock->now()->getTimestamp()
+        ]);
     }
 }
