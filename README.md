@@ -101,6 +101,8 @@ try {
 unset or empty. `Kernel` builds it at boot, so a misconfigured app fails on start rather than on
 its first request. Tests can pass a `Config` to `Kernel` directly instead.
 
+Sending email needs `MAILER_DSN` and `MAIL_FROM` as well; see [Sending mail](#sending-mail).
+
 Apps add their own settings with their own config class (registered in `config/container.php` so it's
 checked at boot). Register it as a value, not a factory closure, so it's built when the container is,
 and use `Env::requireEnvVars()` for the same missing-variable check:
@@ -317,6 +319,50 @@ each call:
 - Nothing prunes automatically yet. Login prunes its own buckets after each success; call
   `prune()` for yours somewhere similar until Den has a scheduler.
 
+## Sending mail
+
+Den sends email through `SweetnLeo\Den\Mail\Mailer`, bound to `SymfonyMailer`, which uses
+[symfony/mailer](https://symfony.com/doc/current/mailer.html) transports. It needs two more env vars:
+
+| Var          | Meaning                                                                    |
+| ------------ | -------------------------------------------------------------------------- |
+| `MAILER_DSN` | a Symfony Mailer DSN, e.g. `smtp://user:pass@smtp.example.com:587`         |
+| `MAIL_FROM`  | the sender for every email: `den@example.com` or `Den <den@example.com>`   |
+
+Den only reads them when something first asks for a mailer, so an app that never sends mail
+doesn't need them. An app that does should check them at boot instead, by registering the
+config as a value:
+
+```php
+// config/container.php
+return [
+    MailConfig::class => \DI\value(MailConfig::fromEnv()),
+];
+```
+
+Build a `Message` and pass it to the mailer:
+
+```php
+$mailer->send(new Message(
+    recipients: ['Ann <ann@example.com>'],
+    subject: 'Game night on Friday',
+    textBody: "See you at 7.\n",
+    htmlBody: null,
+    attachments: [new Attachment('game.ics', 'text/calendar', $ics)],
+));
+```
+
+- Recipients are addresses with or without a display name. A message with none, or with a
+  malformed one, throws when it's built.
+- The sender always comes from `MAIL_FROM`; a message can't set its own.
+- A failed send throws `MailException`, with the transport's exception as its previous one.
+
+**Never send mail inside `Database::transaction()`.** A transaction holds SQLite's only write lock
+(`BEGIN IMMEDIATE`), so a slow or timing-out SMTP server inside one blocks every other write in the
+app (logins included) until it gives up. Build the message wherever is convenient, but call
+`send()` after the transaction has returned. If the send then fails, the data is saved and the
+email isn't; decide per feature whether to tell the user, retry or log it.
+
 ## Time and testing
 
 Den reads the time only through `Psr\Clock\ClockInterface`, bound to `SweetnLeo\Den\Clock\SystemClock`
@@ -339,6 +385,21 @@ $clock->jump(new DateTimeImmutable('2027-06-01 09:00:00 UTC'));
 
 Override definitions there, not with `$container->set()` after boot: PHP-DI keeps the instances it
 has already built, so a late `set()` misses them.
+
+Swap the mailer the same way, so tests never reach a real server. `SweetnLeo\Den\Testing\InMemoryMailer`
+keeps every message instead of sending it:
+
+```php
+$mailer = new InMemoryMailer();
+$app = new Kernel($baseDir, $config, containerDefinitions: [
+    Mailer::class => $mailer,
+])->boot();
+
+// ... make a request that sends mail ...
+expect($mailer->sentTo('ann@example.com'))->toHaveCount(1);
+$mailer->sent();  // every message, oldest first
+$mailer->reset();
+```
 
 ## Other building blocks
 
