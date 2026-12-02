@@ -10,6 +10,7 @@ use Nyholm\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseInterface;
+use Random\RandomException;
 use RuntimeException;
 use SweetnLeo\Den\App;
 use SweetnLeo\Den\Auth\Migrations;
@@ -26,6 +27,9 @@ abstract class TestCase extends BaseTestCase
 {
     public const string API_URL = 'https://api.test';
     public const string ORIGIN = 'https://app.test';
+
+    /** A fixed APP_SECRET for tests: 32 bytes as hex. */
+    public const string APP_SECRET = '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f';
 
     /** The minimal app Den's tests boot: Den's auth routes and no container overrides. */
     private const string FIXTURE = __DIR__ . '/Fixture';
@@ -78,6 +82,7 @@ abstract class TestCase extends BaseTestCase
      * A throwaway migrations directory holding the given files, removed after the test.
      *
      * @param array<string, string> $files file name => SQL
+     * @throws RandomException
      */
     public function migrationDir(array $files): string
     {
@@ -102,6 +107,7 @@ abstract class TestCase extends BaseTestCase
             databasePath: $this->dbPath,
             appUrl: self::API_URL,
             originUrl: self::ORIGIN,
+            appSecret: self::APP_SECRET,
         );
 
         $container = [
@@ -161,6 +167,7 @@ abstract class TestCase extends BaseTestCase
 
     /**
      * @return array{response: ResponseInterface, cookie: array<string, string>, csrf: string}
+     * @throws \JsonException
      */
     public function login(string $email, string $password, ?App $app = null): array
     {

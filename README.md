@@ -95,6 +95,7 @@ try {
 | `DATABASE_PATH` | yes      | the SQLite file                                          |
 | `APP_URL`       | yes      | the API's own URL                                        |
 | `ORIGIN_URL`    | yes      | the single frontend origin CORS allows                   |
+| `APP_SECRET`    | yes      | at least 32 random bytes as hex (see below)              |
 | `COOKIE_NAME`   | no       | `__Host-session` when unset; must start with `__Host-`   |
 
 `Config::fromEnv()` reads these and throws, naming every missing variable, if a required one is
@@ -102,6 +103,26 @@ unset or empty. `Kernel` builds it at boot, so a misconfigured app fails on star
 its first request. Tests can pass a `Config` to `Kernel` directly instead.
 
 Sending email needs `MAILER_DSN` and `MAIL_FROM` as well; see [Sending mail](#sending-mail).
+
+### The app secret
+
+`APP_SECRET` is the root key Den derives its signing keys from. Generate one per environment and
+keep it out of version control:
+
+```sh
+openssl rand -hex 32
+```
+
+It must be hex and at least 64 characters (32 bytes); anything else stops boot with an error that
+doesn't include the value. `Config` never hands the secret out. Code that needs a key asks for one
+derived for its purpose, so no two features share a key:
+
+```php
+$key = $config->deriveKey('app.webhooks'); // 32 bytes, HMAC-SHA256 of the label under the secret
+```
+
+Den's own labels start with `den.`. Changing the secret changes every derived key, so anything
+signed with the old one stops verifying. Sessions don't use it, so nobody is logged out.
 
 Apps add their own settings with their own config class (registered in `config/container.php` so it's
 checked at boot). Register it as a value, not a factory closure, so it's built when the container is,
@@ -418,6 +439,11 @@ $mailer->reset();
   commits, and returns its result, or rolls back and rethrows. Transactions don't nest.
 
 ## Upgrading
+
+### From 0.2 to 0.3
+
+1. Set `APP_SECRET` in every environment before deploying (`openssl rand -hex 32`); without it the
+   app won't boot. Tests that build a `Config` directly need an `appSecret:` argument too.
 
 ### From 0.1 to 0.2
 
