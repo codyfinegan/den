@@ -10,7 +10,8 @@
     "nyholm/psr7": "^1.8",
     "nyholm/psr7-server": "^1.1",
     "php-di/php-di": "^7.1",
-    "psr/clock": "^1.0"
+    "psr/clock": "^1.0",
+    "symfony/mailer": "^8.1"
   },
   "require-dev": {
     "pestphp/pest": "^5.3",

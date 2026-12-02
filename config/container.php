@@ -14,6 +14,11 @@ use SweetnLeo\Den\Clock\SystemClock;
 use SweetnLeo\Den\Config;
 use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Factory;
+use SweetnLeo\Den\Mail\MailConfig;
+use SweetnLeo\Den\Mail\Mailer;
+use SweetnLeo\Den\Mail\SymfonyMailer;
+use Symfony\Component\Mailer\Transport;
+use Symfony\Component\Mailer\Transport\TransportInterface;
 
 return [
     RequestFactoryInterface::class => \DI\create(Psr17Factory::class),
@@ -30,4 +35,7 @@ return [
     SessionResponder::class => \DI\get(IdentitySessionResponder::class),
 
     ClockInterface::class => \DI\get(SystemClock::class),
+    MailConfig::class => fn() => MailConfig::fromEnv(),
+    TransportInterface::class => fn(MailConfig $config) => Transport::fromDsn($config->mailerDsn),
+    Mailer::class => \DI\get(SymfonyMailer::class),
 ];
