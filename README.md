@@ -137,37 +137,32 @@ return [
 
 ## Routes
 
-The minimal routes.php setup.
+Den doesn't register routes by itself: the app's `config/routes.php` does. Den's auth routes come
+from one call, `AuthRoutes::register()`:
+
+```php
+use League\Route\Router;
+use SweetnLeo\Den\Auth\Http\AuthRoutes;
+
+return static function (Router $r): void {
+    AuthRoutes::register($r);
+
+    // The app's own routes go here.
+};
+```
+
+It adds:
 
 - `GET /me` behind `SessionMiddleware`
 - `POST /auth/login`
 - `POST /auth/logout` behind `SessionMiddleware`
-- `JsonParseMiddleware` on the router
 
-```php
-use League\Route\RouteGroup;
-use League\Route\Router;
-use SweetnLeo\Den\Auth\Http\LoginController;
-use SweetnLeo\Den\Auth\Http\LogoutController;
-use SweetnLeo\Den\Auth\Http\MeController;
-use SweetnLeo\Den\Auth\Http\SessionMiddleware;
-use SweetnLeo\Den\Http\Middleware\JsonParseMiddleware;
+Change the paths with `AuthRoutes::register($r, prefix: '/account', mePath: '/account/me')`. An
+empty prefix puts login and logout at the root. Calling it is optional: an app can leave it out
+and register any of Den's controllers itself.
 
-return static function (Router $r): void {
-    $r->group('', function (RouteGroup $group) {
-        $group->get('/me', MeController::class);
-    })
-        ->lazyMiddleware(SessionMiddleware::class);
-
-    $r->group('/auth', function (RouteGroup $group) {
-        $group->post('/login', LoginController::class);
-        $group->post('/logout', LogoutController::class)
-            ->lazyMiddleware(SessionMiddleware::class);
-    });
-
-    $r->lazyMiddleware(JsonParseMiddleware::class);
-};
-```
+Den parses JSON request bodies on every route itself; there's no middleware to add (see
+[Other building blocks](#other-building-blocks)).
 
 Put any route that needs a signed-in user behind `SessionMiddleware`. Inside its controller,
 `Session::fromRequest($request)` returns the session, and `$session->identity` the user's id and email.
@@ -502,9 +497,11 @@ $mailer->reset();
   request other than `GET`, `HEAD` or `OPTIONS` from another origin is refused with `403` before it
   reaches a route. Requests without an `Origin` header, such as server-to-server webhooks, pass
   through.
-- **JSON bodies.** `JsonParseMiddleware` parses `application/json` request bodies into
-  `getParsedBody()`; an empty body becomes `[]`. Malformed JSON, or JSON that isn't an object or
-  array, gets a `400`. Other content types pass through untouched.
+- **JSON bodies.** `Kernel` puts `JsonParseMiddleware` on the router, so on every route an
+  `application/json` body is parsed into `getParsedBody()`; an empty body becomes `[]`. Malformed
+  JSON, or JSON that isn't an object or array, gets a `400`. Other content types (forms, uploads,
+  raw webhook bodies) pass through untouched. To parse differently, bind
+  `JsonParseMiddleware::class` to your own middleware in `config/container.php`.
 - **Transactions.** `Database::transaction(fn () => …)` runs the callback inside `BEGIN IMMEDIATE`,
   commits, and returns its result, or rolls back and rethrows. Transactions don't nest.
 
@@ -515,6 +512,12 @@ $mailer->reset();
 1. Set `APP_SECRET` in every environment before deploying (`openssl rand -hex 32`); without it the
    app won't boot. Tests that build a `Config` directly need an `appSecret:` argument too.
 2. To use signed links, bind `SubjectKeys` (see [Signed links](#signed-links)).
+3. Optionally, replace the hand-written `/me`, `/auth/login` and `/auth/logout` routes in
+   `config/routes.php` with `AuthRoutes::register($r)` (see [Routes](#routes)), so routes Den adds
+   later arrive without editing the file.
+4. Den now adds `JsonParseMiddleware` to the router itself. Delete
+   `$r->lazyMiddleware(JsonParseMiddleware::class)` from `config/routes.php`; leaving it in is
+   harmless, but parses each JSON body twice.
 
 ### From 0.1 to 0.2
 
