@@ -30,7 +30,8 @@ final readonly class Kernel
 
         $router = new Router();
         $router->setStrategy($strategy);
-//        $router->lazyMiddlewares();
+        // Den is a JSON API: parse JSON bodies on every route. Other content types pass through untouched.
+        $router->lazyMiddleware(Http\Middleware\JsonParseMiddleware::class);
 
         (require $this->baseDir . '/config/routes.php')($router);
 
