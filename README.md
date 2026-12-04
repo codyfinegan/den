@@ -156,9 +156,11 @@ It adds:
 - `GET /me` behind `SessionMiddleware`
 - `POST /auth/login`
 - `POST /auth/logout` behind `SessionMiddleware`
+- `POST /auth/password/request` and `POST /auth/password/set` (see
+  [Setting and resetting passwords](#setting-and-resetting-passwords))
 
 Change the paths with `AuthRoutes::register($r, prefix: '/account', mePath: '/account/me')`. An
-empty prefix puts login and logout at the root. Calling it is optional: an app can leave it out
+empty prefix puts every route but "me" at the root. Calling it is optional: an app can leave it out
 and register any of Den's controllers itself.
 
 Den parses JSON request bodies on every route itself; there's no middleware to add (see
@@ -238,6 +240,7 @@ Den's `den-auth` migrations create:
 | `users`          | `id`, `email` (unique, case-insensitive), `password_hash` (null = no password login), `created_at`, `last_login_at` |
 | `sessions`       | `token_hash`, `user_id`, `csrf_token`, `created_at`, `last_seen_at`, `expires_at` |
 | `rate_limit_hits` | `bucket`, `key_hash`, `hit_at` (see [Rate limiting](#rate-limiting))    |
+| `password_tokens` | `token_hash`, `user_id`, `created_at`, `expires_at`, `used_at` (see [Setting and resetting passwords](#setting-and-resetting-passwords)) |
 
 Apps add their own user columns in their own migrations, for example
 `ALTER TABLE users ADD COLUMN name TEXT;`. Den only reads and writes the columns above. It doesn't
@@ -267,6 +270,55 @@ trimmed first, so changing case doesn't dodge the limit. A request missing a fie
 the IP only. Once either limit is reached, login answers `429` with `Retry-After: 900`, even for
 the right password. A successful login clears the email's count; the IP keeps its count.
 
+### Setting and resetting passwords
+
+One flow covers a forgotten password and an invited member setting their first one (a user whose
+`password_hash` is null):
+
+1. The front end posts `{email}` to `/auth/password/request`. The answer is always `202` with
+   `{"status": "sent"}`, whether or not the email belongs to anyone.
+2. For a member, Den creates a single-use token after the response has gone, then emails a link:
+   `ORIGIN_URL/password/set#token=…`.
+3. The front end serves a page at `/password/set`, reads the token from `location.hash`, asks for
+   a new password, and posts `{token, password}` to `/auth/password/set`.
+4. Den sets the password, signs the member out of every other session, and signs them in, answering
+   exactly like login (session body and cookie). It also clears their failed-login count, so a
+   member who was locked out can sign in straight away.
+
+Details:
+
+- **Mail must be configured** (`MAILER_DSN`, `MAIL_FROM`; see [Sending mail](#sending-mail)).
+- **Tokens** last 1 hour (`PasswordTokenRepository::RESET_LIFETIME`) and work once. Only a SHA-256
+  hash is stored, and asking again replaces any unused link, so only the newest one works. The
+  token is in the URL fragment, which browsers never send to a server, so it stays out of access
+  logs and `Referer` headers.
+- **Passwords** need at least 10 characters and at most 1,000 bytes. A rejected password is a `422`
+  and leaves the link usable. Bcrypt only uses the first 72 bytes.
+- **Requests are throttled** per email (3 an hour) and per IP (10 an hour), using the
+  `password.email` and `password.ip` buckets, counted for every address whether or not it's a
+  member. Over the limit is a `429` with `Retry-After: 3600`.
+- **Response time doesn't reveal membership** either, because the token and email are created on
+  the [after-response queue](#after-response-work). That only hides the timing under PHP-FPM.
+
+**Change the email** by binding your own `PasswordLinkMailer` (one method:
+`send(Identity $identity, string $token, int $lifetime)`), for your own wording or front-end route:
+
+```php
+// config/container.php
+PasswordLinkMailer::class => \DI\get(App\Mail\WelcomePasswordLinkMailer::class),
+```
+
+**Inviting a member** needs no endpoint: create the user without a password, then issue a longer
+token and send it yourself, after any transaction has committed:
+
+```php
+$token = $tokens->create($userId, PasswordTokenRepository::INVITE_LIFETIME, $now); // 7 days
+$passwordLinkMailer->send(new Identity($userId, $email), $token, PasswordTokenRepository::INVITE_LIFETIME);
+```
+
+Used and expired tokens stay in the table until `PasswordTokenRepository::purge($now)` removes
+them; 0.4 will run it on a schedule.
+
 ### Responses
 
 | Request              | Result                                                              |
@@ -274,6 +326,8 @@ the right password. A successful login clears the email's count; the IP keeps it
 | `POST /auth/login`   | `200` with the session body and the cookie; `401` for wrong or missing credentials; `429` when throttled |
 | `GET /me`            | `200` with the session body; `401` without a valid session          |
 | `POST /auth/logout`  | `204`, clearing the cookie; `401` without a session; `403` without the CSRF token |
+| `POST /auth/password/request` | `202` for any valid email; `422` for a missing or malformed one; `429` when throttled |
+| `POST /auth/password/set` | `200` with the session body and the cookie, like login; `400` for a missing, used or expired token; `422` for a password that's too short or too long |
 
 Treat any `401` as "signed out" on the client.
 
@@ -487,6 +541,24 @@ $mailer->sent();  // every message, oldest first
 $mailer->reset();
 ```
 
+### After-response work
+
+`SweetnLeo\Den\Http\AfterResponse` holds work to do once the response has gone: inject it and call
+`defer(fn () => …)`. `App::run()` sends the response, calls `fastcgi_finish_request()` where it
+exists (PHP-FPM), then runs the queue. An exception in one item is logged and the rest still run.
+It's also an easy way to keep mail out of a transaction.
+
+`App::handle()`, which tests call, never runs the queue, so a test can check the response before
+the deferred work happens, then run it itself:
+
+```php
+$response = $app->handle($request);
+expect($mailer->sent())->toBe([]);
+
+$app->container()->get(AfterResponse::class)->run();
+expect($mailer->sent())->toHaveCount(1);
+```
+
 ## Other building blocks
 
 - **Errors.** League route's HTTP exceptions become JSON responses with their status, such as
@@ -518,6 +590,10 @@ $mailer->reset();
 4. Den now adds `JsonParseMiddleware` to the router itself. Delete
    `$r->lazyMiddleware(JsonParseMiddleware::class)` from `config/routes.php`; leaving it in is
    harmless, but parses each JSON body twice.
+5. Run migrations: `den-auth`'s `005_password_tokens.sql` creates `password_tokens`.
+6. To offer password resets and invites, register the two password routes (`AuthRoutes` does),
+   configure mail, and add a page at `/password/set` to the front end (see
+   [Setting and resetting passwords](#setting-and-resetting-passwords)).
 
 ### From 0.1 to 0.2
 
