@@ -17,6 +17,7 @@ use SweetnLeo\Den\Auth\Migrations;
 use SweetnLeo\Den\Config;
 use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Migrator;
+use SweetnLeo\Den\Http\AfterResponse;
 use SweetnLeo\Den\Kernel;
 use SweetnLeo\Den\Mail\Mailer;
 use SweetnLeo\Den\Security\SubjectKeys;
@@ -213,6 +214,15 @@ abstract class TestCase extends BaseTestCase
         }
 
         return $decoded;
+    }
+
+    /**
+     * Run the after-response queue, as App::run() does once the response is sent.
+     * App::handle() (and so send()) never runs it.
+     */
+    public function runDeferred(?App $app = null): void
+    {
+        ($app ?? $this->app)->container()->get(AfterResponse::class)->run();
     }
 
     public function countRows(string $table): int

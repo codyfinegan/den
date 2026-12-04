@@ -13,6 +13,7 @@ use SweetnLeo\Den\Auth\Http\SessionMiddleware;
 use SweetnLeo\Den\Auth\Session;
 use SweetnLeo\Den\Http\Middleware\JsonParseMiddleware;
 use SweetnLeo\Den\Security\SignedLink;
+use Tests\Support\DeferringController;
 
 return static function (Router $r): void {
     $r->group('', function (RouteGroup $group) {
@@ -49,6 +50,9 @@ return static function (Router $r): void {
     // Wiring mistakes: the middleware on a route with no {token}, and a route without the middleware.
     $r->get('/signed/no-placeholder', $signedLink)->lazyMiddleware('signed-link.feed');
     $r->get('/signed/unguarded/{token}', $signedLink);
+
+    // Test-only: leaves an email on the after-response queue.
+    $r->post('/deferred', DeferringController::class);
 
     $r->lazyMiddleware(JsonParseMiddleware::class);
 };
