@@ -10,6 +10,7 @@ use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use SweetnLeo\Den\Http\AfterResponse;
 use SweetnLeo\Den\Http\Middleware\CorsMiddleware;
 use SweetnLeo\Den\Http\ResponseEmitter;
 
@@ -21,6 +22,7 @@ final class App implements RequestHandlerInterface
         private ServerRequestCreator $requestCreator,
         private ResponseEmitter $emitter,
         private CorsMiddleware $corsMiddleware,
+        private AfterResponse $afterResponse,
     ) {
     }
 
@@ -33,7 +35,16 @@ final class App implements RequestHandlerInterface
     {
         $request = $this->requestCreator->fromGlobals();
         $response = $this->handle($request);
-        $this->emitter->emit($response);
+        try {
+            $this->emitter->emit($response);
+        } finally {
+            // Process the after queue always
+            if (function_exists('fastcgi_finish_request')) {
+                fastcgi_finish_request();
+            }
+            ignore_user_abort(true);
+            $this->afterResponse->run();
+        }
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
