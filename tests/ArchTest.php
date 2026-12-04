@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-// Auth & Mail are optional: an app should be able to use Den's core without them.
-arch('Den core does not depend on Den auth or mail')
+// Auth, Mail and Security are optional: an app should be able to use Den's core without them.
+arch('Den core does not depend on Den auth, mail or security')
     ->expect([
         'SweetnLeo\Den\App',
         'SweetnLeo\Den\Config',
@@ -13,7 +13,7 @@ arch('Den core does not depend on Den auth or mail')
         'SweetnLeo\Den\Http',
         'SweetnLeo\Den\Clock',
     ])
-    ->not->toUse(['SweetnLeo\Den\Auth', 'SweetnLeo\Den\Mail']);
+    ->not->toUse(['SweetnLeo\Den\Auth', 'SweetnLeo\Den\Mail', 'SweetnLeo\Den\Security']);
 
 arch('Runtime code does not use testing helpers')
     ->expect(['SweetnLeo\Den\*'])
