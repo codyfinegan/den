@@ -67,5 +67,5 @@ it('accepts an empty prefix, putting login at the root', function () {
     $paths = array_map(fn ($route) => $route->getPath(), $router->getRoutes());
     sort($paths);
 
-    expect($paths)->toBe(['/login', '/logout', '/me']);
+    expect($paths)->toBe(['/login', '/logout', '/me', '/password/request', '/password/set']);
 });

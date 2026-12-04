@@ -49,6 +49,28 @@ final class CredentialsRepository
         ];
     }
 
+    /**
+     * Any user with this email, with or without a password: invited members who haven't set one
+     * yet are found too. `users.email` is NOCASE, so case doesn't matter.
+     */
+    public function findIdentityByEmail(string $email): ?Identity
+    {
+        $statement = $this->database->prepare('SELECT id, email FROM users WHERE email = :email');
+        $statement->execute(['email' => $email]);
+        $row = $statement->fetch();
+
+        return $row ? Identity::fromRow($row) : null;
+    }
+
+    public function findIdentityById(int $userId): ?Identity
+    {
+        $statement = $this->database->prepare('SELECT id, email FROM users WHERE id = :id');
+        $statement->execute(['id' => $userId]);
+        $row = $statement->fetch();
+
+        return $row ? Identity::fromRow($row) : null;
+    }
+
     public function updateHash(int $userId, string $password): void
     {
         $statement = $this->database->prepare(

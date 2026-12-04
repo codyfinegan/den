@@ -33,4 +33,14 @@ final readonly class RateLimit
     {
         return new self('login.ip', 900, 20);
     }
+
+    public static function passwordEmail(): self
+    {
+        return new self('password.email', 3600, 3);
+    }
+
+    public static function passwordIp(): self
+    {
+        return new self('password.ip', 3600, 10);
+    }
 }

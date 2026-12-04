@@ -37,6 +37,9 @@ final class AuthRoutes
             $group->post('/login', LoginController::class);
             $group->post('/logout', LogoutController::class)
                 ->lazyMiddleware(SessionMiddleware::class);
+            // No session needed: the emailed token is the proof.
+            $group->post('/password/request', RequestPasswordLinkController::class);
+            $group->post('/password/set', SetPasswordController::class);
         });
     }
 }

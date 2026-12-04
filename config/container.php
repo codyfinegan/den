@@ -10,6 +10,8 @@ use Psr\Http\Message\UploadedFileFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use SweetnLeo\Den\Auth\Http\IdentitySessionResponder;
 use SweetnLeo\Den\Auth\Http\SessionResponder;
+use SweetnLeo\Den\Auth\PasswordLinkMailer;
+use SweetnLeo\Den\Auth\PlainPasswordLinkMailer;
 use SweetnLeo\Den\Clock\SystemClock;
 use SweetnLeo\Den\Config;
 use SweetnLeo\Den\Database\Database;
@@ -33,6 +35,7 @@ return [
     ),
 
     SessionResponder::class => \DI\get(IdentitySessionResponder::class),
+    PasswordLinkMailer::class => \DI\get(PlainPasswordLinkMailer::class),
 
     ClockInterface::class => \DI\get(SystemClock::class),
     MailConfig::class => fn() => MailConfig::fromEnv(),

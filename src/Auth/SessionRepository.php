@@ -113,6 +113,15 @@ final class SessionRepository
         $statement->execute($row);
     }
 
+    /**
+     * Sign the user out everywhere, e.g. after their password changes.
+     */
+    public function destroyAllForUser(int $userId): void
+    {
+        $statement = $this->database->prepare('DELETE FROM sessions WHERE user_id = :user_id');
+        $statement->execute(['user_id' => $userId]);
+    }
+
     public function purgeExpired(int $now): void
     {
         $statement = $this->database->prepare('DELETE FROM sessions WHERE expires_at <= :now');
