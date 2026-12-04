@@ -10,6 +10,7 @@ use Psr\Http\Message\UploadedFileFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use SweetnLeo\Den\Auth\Http\IdentitySessionResponder;
 use SweetnLeo\Den\Auth\Http\SessionResponder;
+use SweetnLeo\Den\Auth\Migrations;
 use SweetnLeo\Den\Auth\PasswordLinkMailer;
 use SweetnLeo\Den\Auth\PlainPasswordLinkMailer;
 use SweetnLeo\Den\Clock\SystemClock;
@@ -17,6 +18,7 @@ use SweetnLeo\Den\Config;
 use SweetnLeo\Den\Console\Runner;
 use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Factory;
+use SweetnLeo\Den\Database\MigrateCommand;
 use SweetnLeo\Den\Mail\MailConfig;
 use SweetnLeo\Den\Mail\Mailer;
 use SweetnLeo\Den\Mail\SymfonyMailer;
@@ -44,6 +46,18 @@ return [
     Mailer::class => \DI\get(SymfonyMailer::class),
 
     // Command classes for bin/console.php. Apps add theirs with \DI\add([...]).
-    'den.commands' => [],
+    'den.commands' => [
+        MigrateCommand::class,
+    ],
+
+    // Migration sources for `migrate`, source name => directory, run in this order. The app's own
+    // <base dir>/migrations always runs last, as "app". Never rename a source: the migrations table
+    // records files by source name, so a renamed source runs all its files again.
+    'den.migrations' => [
+        'den-auth' => Migrations::DIR,
+    ],
+    MigrateCommand::class => \DI\autowire()
+        ->constructorParameter('sources', \DI\get('den.migrations'))
+        ->constructorParameter('appDir', \DI\string('{den.base_dir}/migrations')),
     Runner::class => \DI\autowire()->constructorParameter('commands', \DI\get('den.commands')),
 ];

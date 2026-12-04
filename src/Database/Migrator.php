@@ -24,12 +24,16 @@ final class Migrator
     }
 
     /**
-     * @param array<string, string> $sources
+     * Applies each source's unapplied `.sql` files, in order, one transaction per file.
+     *
+     * @param array<string, string> $sources source name => directory
+     * @return list<string> the files applied, as "source/file"
      * @throws Throwable
      */
-    public function migrate(array $sources): void
+    public function migrate(array $sources): array
     {
         $this->createMigrationsTable();
+        $applied = [];
 
         foreach ($sources as $sourceName => $source) {
             if (!is_dir($source)) {
@@ -39,10 +43,10 @@ final class Migrator
             }
             $glob = glob($source . '/*.sql') ?: [];
             foreach ($glob as $file) {
-                $this->db->transaction(function () use ($sourceName, $file): void {
-                    $baseFile = basename($file);
+                $baseFile = basename($file);
+                $ran = $this->db->transaction(function () use ($sourceName, $file, $baseFile): bool {
                     if ($this->migrationExists($sourceName, $baseFile)) {
-                        return;
+                        return false;
                     }
                     $contents = trim((string)file_get_contents($file));
                     if ($contents === '') {
@@ -52,9 +56,16 @@ final class Migrator
                     }
                     $this->db->exec($contents);
                     $this->createMigration($sourceName, $baseFile);
+
+                    return true;
                 });
+                if ($ran) {
+                    $applied[] = $sourceName . '/' . $baseFile;
+                }
             }
         }
+
+        return $applied;
     }
 
     private function createMigrationsTable(): void

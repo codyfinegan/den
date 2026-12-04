@@ -7,8 +7,8 @@ use SweetnLeo\Den\Console\Output;
 use SweetnLeo\Den\Console\Runner;
 use Tests\Support\Commands\EchoCommand;
 
-// The fixture app adds four commands to den.commands: test:echo, exit, test:explode and
-// test:unbuildable (whose constructor throws). See tests/Support/Commands/.
+// The fixture app adds four commands to Den's den.commands (which has migrate): test:echo, exit,
+// test:explode and test:unbuildable (whose constructor throws). See tests/Support/Commands/.
 
 beforeEach(function () {
     $this->stdout = fopen('php://memory', 'w+');
@@ -86,6 +86,7 @@ describe('listing commands', function () {
                 '',
                 'Commands:',
                 '  exit              Exits with the given code',
+                "  migrate           Apply Den's and the app's database migrations",
                 '  test:echo         Writes its arguments back',
                 '  test:explode      Throws',
                 '  test:unbuildable  Can never be built',

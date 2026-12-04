@@ -52,7 +52,8 @@ final readonly class Kernel
         $config = $this->config ?? Config::fromEnv(getenv());
 
         return new ContainerBuilder()
-            ->addDefinitions([Config::class => $config])
+            // den.base_dir: the app's directory, for defaults such as its migrations folder.
+            ->addDefinitions([Config::class => $config, 'den.base_dir' => $this->baseDir])
             ->addDefinitions(__DIR__ . '/../config/container.php')
             ->addDefinitions($this->baseDir . '/config/container.php')
             ->addDefinitions($this->containerDefinitions)
