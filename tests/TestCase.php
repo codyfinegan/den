@@ -19,8 +19,10 @@ use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Migrator;
 use SweetnLeo\Den\Kernel;
 use SweetnLeo\Den\Mail\Mailer;
+use SweetnLeo\Den\Security\SubjectKeys;
 use SweetnLeo\Den\Testing\FrozenClock;
 use SweetnLeo\Den\Testing\InMemoryMailer;
+use Tests\Support\ArraySubjectKeys;
 use UnexpectedValueException;
 
 abstract class TestCase extends BaseTestCase
@@ -38,6 +40,7 @@ abstract class TestCase extends BaseTestCase
     public App $app;
     public FrozenClock $clock;
     public InMemoryMailer $mailer;
+    public ArraySubjectKeys $subjectKeys;
 
     /** @var list<string> Directories from migrationDir(), removed in tearDown(). */
     private array $tempDirs = [];
@@ -48,6 +51,7 @@ abstract class TestCase extends BaseTestCase
 
         $this->clock = new FrozenClock();
         $this->mailer = new InMemoryMailer();
+        $this->subjectKeys = new ArraySubjectKeys();
 
         $path = tempnam(sys_get_temp_dir(), 'den-test-');
         if ($path === false) {
@@ -113,6 +117,7 @@ abstract class TestCase extends BaseTestCase
         $container = [
             ClockInterface::class => $this->clock,
             Mailer::class => $this->mailer,
+            SubjectKeys::class => $this->subjectKeys,
         ];
 
         return new Kernel(self::FIXTURE, $config, containerDefinitions: $container)->boot();

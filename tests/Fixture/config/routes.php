@@ -12,6 +12,7 @@ use SweetnLeo\Den\Auth\Http\OptionalSessionMiddleware;
 use SweetnLeo\Den\Auth\Http\SessionMiddleware;
 use SweetnLeo\Den\Auth\Session;
 use SweetnLeo\Den\Http\Middleware\JsonParseMiddleware;
+use SweetnLeo\Den\Security\SignedLink;
 
 return static function (Router $r): void {
     $r->group('', function (RouteGroup $group) {
@@ -36,6 +37,18 @@ return static function (Router $r): void {
         $group->post('/maybe-me', $maybeMe);
     })
         ->lazyMiddleware(OptionalSessionMiddleware::class);
+
+    // Test-only: report the signed link the middleware verified.
+    $signedLink = static function (ServerRequestInterface $request): array {
+        $link = SignedLink::fromRequest($request);
+
+        return ['subjectId' => $link->subjectId, 'scope' => $link->scope];
+    };
+    $r->get('/signed/feed/{token}', $signedLink)->lazyMiddleware('signed-link.feed');
+    $r->post('/signed/rsvp/{token}', $signedLink)->lazyMiddleware('signed-link.rsvp');
+    // Wiring mistakes: the middleware on a route with no {token}, and a route without the middleware.
+    $r->get('/signed/no-placeholder', $signedLink)->lazyMiddleware('signed-link.feed');
+    $r->get('/signed/unguarded/{token}', $signedLink);
 
     $r->lazyMiddleware(JsonParseMiddleware::class);
 };
