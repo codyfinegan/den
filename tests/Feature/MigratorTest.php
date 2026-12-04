@@ -28,6 +28,17 @@ it('applies nothing when run again', function () {
     expect($this->countRows('migrations'))->toBe($before);
 });
 
+it('returns the files it applied, and none when there was nothing to do', function () {
+    $dir = $this->migrationDir([
+        '001_one.sql' => 'CREATE TABLE one (id INTEGER) STRICT;',
+        '002_two.sql' => 'CREATE TABLE two (id INTEGER) STRICT;',
+    ]);
+
+    expect($this->migrator->migrate(['den-auth' => Migrations::DIR, 'app' => $dir]))
+        ->toBe(['app/001_one.sql', 'app/002_two.sql'])
+        ->and($this->migrator->migrate(['den-auth' => Migrations::DIR, 'app' => $dir]))->toBe([]);
+});
+
 it('applies a later source after the earlier ones, and only once', function () {
     $dir = $this->migrationDir(['001_profile.sql' => 'ALTER TABLE users ADD COLUMN nickname TEXT;']);
 
