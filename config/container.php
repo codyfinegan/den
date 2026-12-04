@@ -14,6 +14,7 @@ use SweetnLeo\Den\Auth\PasswordLinkMailer;
 use SweetnLeo\Den\Auth\PlainPasswordLinkMailer;
 use SweetnLeo\Den\Clock\SystemClock;
 use SweetnLeo\Den\Config;
+use SweetnLeo\Den\Console\Runner;
 use SweetnLeo\Den\Database\Database;
 use SweetnLeo\Den\Database\Factory;
 use SweetnLeo\Den\Mail\MailConfig;
@@ -41,4 +42,8 @@ return [
     MailConfig::class => fn() => MailConfig::fromEnv(),
     TransportInterface::class => fn(MailConfig $config) => Transport::fromDsn($config->mailerDsn),
     Mailer::class => \DI\get(SymfonyMailer::class),
+
+    // Command classes for bin/console.php. Apps add theirs with \DI\add([...]).
+    'den.commands' => [],
+    Runner::class => \DI\autowire()->constructorParameter('commands', \DI\get('den.commands')),
 ];
