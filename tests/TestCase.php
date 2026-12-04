@@ -105,8 +105,10 @@ abstract class TestCase extends BaseTestCase
     /**
      * Boot an app against this test's database. Each call gets a fresh container,
      * so a second app can swap services before it handles its first request.
+     *
+     * @param string $fixture The app's base directory; defaults to the main fixture app.
      */
-    public function bootApp(): App
+    public function bootApp(string $fixture = self::FIXTURE): App
     {
         $config = new Config(
             databasePath: $this->dbPath,
@@ -121,7 +123,7 @@ abstract class TestCase extends BaseTestCase
             SubjectKeys::class => $this->subjectKeys,
         ];
 
-        return new Kernel(self::FIXTURE, $config, containerDefinitions: $container)->boot();
+        return new Kernel($fixture, $config, containerDefinitions: $container)->boot();
     }
 
     /**

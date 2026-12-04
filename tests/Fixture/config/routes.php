@@ -5,27 +5,14 @@
 use League\Route\RouteGroup;
 use League\Route\Router;
 use Psr\Http\Message\ServerRequestInterface;
-use SweetnLeo\Den\Auth\Http\LoginController;
-use SweetnLeo\Den\Auth\Http\LogoutController;
-use SweetnLeo\Den\Auth\Http\MeController;
+use SweetnLeo\Den\Auth\Http\AuthRoutes;
 use SweetnLeo\Den\Auth\Http\OptionalSessionMiddleware;
-use SweetnLeo\Den\Auth\Http\SessionMiddleware;
 use SweetnLeo\Den\Auth\Session;
-use SweetnLeo\Den\Http\Middleware\JsonParseMiddleware;
 use SweetnLeo\Den\Security\SignedLink;
 use Tests\Support\DeferringController;
 
 return static function (Router $r): void {
-    $r->group('', function (RouteGroup $group) {
-        $group->get('/me', MeController::class);
-    })
-        ->lazyMiddleware(SessionMiddleware::class);
-
-    $r->group('/auth', function (RouteGroup $group) {
-        $group->post('/login', LoginController::class);
-        $group->post('/logout', LogoutController::class)
-            ->lazyMiddleware(SessionMiddleware::class);
-    });
+    AuthRoutes::register($r);
 
     // Test-only: reports whether OptionalSessionMiddleware attached a session.
     $maybeMe = static function (ServerRequestInterface $request): array {
@@ -53,6 +40,4 @@ return static function (Router $r): void {
 
     // Test-only: leaves an email on the after-response queue.
     $r->post('/deferred', DeferringController::class);
-
-    $r->lazyMiddleware(JsonParseMiddleware::class);
 };
