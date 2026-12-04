@@ -384,6 +384,76 @@ app (logins included) until it gives up. Build the message wherever is convenien
 `send()` after the transaction has returned. If the send then fails, the data is saved and the
 email isn't; decide per feature whether to tell the user, retry or log it.
 
+## Signed links
+
+A signed link lets someone act as a subject (usually a member) for one narrow purpose without
+signing in: a calendar feed URL, or an RSVP link in an email. The link carries the subject and a
+scope, plus a MAC; nothing is stored. It needs `APP_SECRET` (see [The app secret](#the-app-secret)).
+
+**Bind `SubjectKeys`.** The app implements `SweetnLeo\Den\Security\SubjectKeys`, which returns a
+subject's current key (or `null` for an unknown subject). Store a random key per member, e.g.
+`bin2hex(random_bytes(16))` in a column. Changing it revokes every link signed for that member, and
+only theirs; changing `APP_SECRET` revokes everyone's. Den binds nothing for it:
+
+```php
+// config/container.php
+return [
+    SubjectKeys::class => \DI\get(UserLinkKeys::class),
+];
+```
+
+**Sign** with `LinkSigner`. The token is URL-safe and about 40 to 60 characters:
+
+```php
+$token = $signer->sign((string) $user->id, 'feed');
+$url = $appUrl . '/feed/' . $token;
+
+$token = $signer->sign((string) $user->id, 'rsvp:session:' . $session->id);
+```
+
+**Protect a route** with `SignedLinkMiddleware`. It reads the token from a `{token}` placeholder,
+and each route needs to say which scope it accepts, so register one named entry per scope and use
+the name with `lazyMiddleware()`:
+
+```php
+// config/container.php
+'signed-link.feed' => \DI\autowire(SignedLinkMiddleware::class)
+    ->constructorParameter('scope', 'feed'),
+'signed-link.rsvp' => \DI\autowire(SignedLinkMiddleware::class)
+    ->constructorParameter('scope', 'rsvp:session:')
+    ->constructorParameter('prefix', true),
+
+// config/routes.php
+$r->get('/feed/{token}', FeedController::class)->lazyMiddleware('signed-link.feed');
+$r->post('/rsvp/{token}', RsvpController::class)->lazyMiddleware('signed-link.rsvp');
+```
+
+A prefix scope accepts anything that starts with it and has something after it, so
+`rsvp:session:` accepts `rsvp:session:12` but not `rsvp:session:` itself.
+
+**Read it** in the controller with `SignedLink::fromRequest($request)`, which has `subjectId` and
+`scope`. Take ids from the verified scope, never from another part of the URL:
+
+```php
+$link = SignedLink::fromRequest($request);
+$sessionId = (int) substr($link->scope, strlen('rsvp:session:'));
+```
+
+- Any bad link is a plain `404`: a changed character, the wrong scope, a revoked key or an unknown
+  subject all look like a page that doesn't exist.
+- Signed-link routes need no session cookie, so CSRF doesn't apply. CORS still runs as usual.
+- `SignedLink::tryFromRequest()` returns `null` instead of throwing; `fromRequest()` throws on a
+  route without the middleware, and the middleware throws on a route without `{token}`, so wiring
+  mistakes fail loudly.
+
+**A signed `GET` must never change anything.** Mail scanners and link previews open every link in
+an email before the member does. Let the `GET` show a page (or serve a read-only feed), and make the
+change from a `POST` that page sends.
+
+Tokens end up in URLs, so in access logs and browser history. They're revocable and narrow, which
+makes that acceptable for "this member's feed" or "this member's RSVP to this session", but don't
+use them for anything a full sign-in should guard.
+
 ## Time and testing
 
 Den reads the time only through `Psr\Clock\ClockInterface`, bound to `SweetnLeo\Den\Clock\SystemClock`
@@ -444,6 +514,7 @@ $mailer->reset();
 
 1. Set `APP_SECRET` in every environment before deploying (`openssl rand -hex 32`); without it the
    app won't boot. Tests that build a `Config` directly need an `appSecret:` argument too.
+2. To use signed links, bind `SubjectKeys` (see [Signed links](#signed-links)).
 
 ### From 0.1 to 0.2
 
