@@ -13,6 +13,7 @@ arch('Den core does not depend on Den auth, mail or security')
         'SweetnLeo\Den\Http',
         'SweetnLeo\Den\Clock',
         'SweetnLeo\Den\Console',
+        'SweetnLeo\Den\Scheduler',
     ])
     ->not->toUse(['SweetnLeo\Den\Auth', 'SweetnLeo\Den\Mail', 'SweetnLeo\Den\Security']);
 

@@ -13,8 +13,6 @@ use Psr\Container\ContainerInterface;
  */
 final readonly class Runner
 {
-    private const string NAME_PATTERN = '/^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$/';
-
     /** @var array<string, class-string<Command>> command name => class, sorted by name */
     private array $map;
 
@@ -31,7 +29,7 @@ final readonly class Runner
                 throw new LogicException(sprintf('%s does not implement %s', $class, Command::class));
             }
             $name = $class::name();
-            if (preg_match(self::NAME_PATTERN, $name) !== 1) {
+            if (preg_match(Command::NAME_PATTERN, $name) !== 1) {
                 throw new LogicException(sprintf('%s has an invalid command name "%s"', $class, $name));
             }
             if (isset($map[$name])) {

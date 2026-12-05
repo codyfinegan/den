@@ -22,6 +22,7 @@ use SweetnLeo\Den\Database\MigrateCommand;
 use SweetnLeo\Den\Mail\MailConfig;
 use SweetnLeo\Den\Mail\Mailer;
 use SweetnLeo\Den\Mail\SymfonyMailer;
+use SweetnLeo\Den\Scheduler\TaskList;
 use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 
@@ -56,6 +57,11 @@ return [
     'den.migrations' => [
         'den-auth' => Migrations::DIR,
     ],
+
+    // Task classes for schedule:run, run in this order. Apps add theirs with \DI\add([...]).
+    'den.tasks' => [],
+    TaskList::class => \DI\autowire()->constructorParameter('tasks', \DI\get('den.tasks')),
+
     MigrateCommand::class => \DI\autowire()
         ->constructorParameter('sources', \DI\get('den.migrations'))
         ->constructorParameter('appDir', \DI\string('{den.base_dir}/migrations')),
