@@ -16,6 +16,7 @@ use Den\Auth\PlainPasswordLinkMailer;
 use Den\Clock\SystemClock;
 use Den\Config;
 use Den\Console\Runner;
+use Den\Database\CoreMigrations;
 use Den\Database\Database;
 use Den\Database\Factory;
 use Den\Database\MigrateCommand;
@@ -55,6 +56,7 @@ return [
     // <base dir>/migrations always runs last, as "app". Never rename a source: the migrations table
     // records files by source name, so a renamed source runs all its files again.
     'den.migrations' => [
+        'den-core' => CoreMigrations::DIR,
         'den-auth' => Migrations::DIR,
     ],
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use Den\Database\CoreMigrations;
 use DI\Container;
 use LogicException;
 use Nyholm\Psr7\ServerRequest;
@@ -64,7 +65,10 @@ abstract class TestCase extends BaseTestCase
 
         $migrator = $this->app->container()->get(Migrator::class);
         $migrator->enableWal();
-        $migrator->migrate(sources: ['den-auth' => Migrations::DIR]);
+        $migrator->migrate(sources: [
+            'den-core' => CoreMigrations::DIR,
+            'den-auth' => Migrations::DIR,
+        ]);
     }
 
     protected function tearDown(): void
