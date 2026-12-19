@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Support\Commands;
 
-use SweetnLeo\Den\Console\Command;
-use SweetnLeo\Den\Console\Output;
+use Den\Console\Command;
+use Den\Console\Output;
 
 /**
  * Test-only: writes each argument on its own line, and `--error=x` to stderr.

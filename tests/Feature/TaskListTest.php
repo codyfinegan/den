@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Scheduler\Schedule;
-use SweetnLeo\Den\Scheduler\Task;
-use SweetnLeo\Den\Scheduler\TaskList;
+use Den\Scheduler\Schedule;
+use Den\Scheduler\Task;
+use Den\Scheduler\TaskList;
 
 // A task class whose name the test sets, so one declaration covers every naming case.
 beforeEach(function () {
@@ -61,7 +61,7 @@ it('keeps tasks in registration order, keyed by name', function () {
 
 it('refuses a class that is not a task', function () {
     new TaskList([stdClass::class]);
-})->throws(LogicException::class, 'stdClass does not implement SweetnLeo\Den\Scheduler\Task');
+})->throws(LogicException::class, 'stdClass does not implement Den\Scheduler\Task');
 
 it('refuses two tasks with the same name', function () {
     $one = ($this->namedTask)('den:purge-sessions');

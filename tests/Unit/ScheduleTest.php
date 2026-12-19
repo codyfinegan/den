@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Scheduler\Schedule;
+use Den\Scheduler\Schedule;
 
 // Plain DateTimeImmutables: no container, no database.
 

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use League\Route\Http\Exception\ForbiddenException;
-use SweetnLeo\Den\Auth\Http\SessionResponder;
-use SweetnLeo\Den\Auth\Session;
+use Den\Auth\Http\SessionResponder;
+use Den\Auth\Session;
 
 const USER_EMAIL = 'user@example.test';
 const USER_PASSWORD = 'correct-horse';

@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Nyholm\Psr7\ServerRequest;
-use SweetnLeo\Den\Security\Http\SignedLinkMiddleware;
-use SweetnLeo\Den\Security\LinkSigner;
-use SweetnLeo\Den\Security\SignedLink;
+use Den\Security\Http\SignedLinkMiddleware;
+use Den\Security\LinkSigner;
+use Den\Security\SignedLink;
 
 beforeEach(function () {
     $this->subjectKeys->keys = ['42' => 'key-42', '7' => 'key-7'];

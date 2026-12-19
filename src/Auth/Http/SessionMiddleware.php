@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth\Http;
+namespace Den\Auth\Http;
 
 use League\Route\Http\Exception\UnauthorizedException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use SweetnLeo\Den\Auth\Session;
-use SweetnLeo\Den\Auth\SessionResolver;
+use Den\Auth\Session;
+use Den\Auth\SessionResolver;
 
 final class SessionMiddleware implements MiddlewareInterface
 {

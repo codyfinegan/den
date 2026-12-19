@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Http;
+namespace Den\Http;
 
 final class AfterResponse
 {

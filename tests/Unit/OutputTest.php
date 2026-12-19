@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Console\Output;
+use Den\Console\Output;
 
 beforeEach(function () {
     $this->stdout = fopen('php://memory', 'w+');

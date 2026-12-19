@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth\Http;
+namespace Den\Auth\Http;
 
 use League\Route\Http\Exception;
 use League\Route\Http\Exception\UnprocessableEntityException;
@@ -10,12 +10,12 @@ use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use SweetnLeo\Den\Auth\CredentialsRepository;
-use SweetnLeo\Den\Auth\PasswordLinkMailer;
-use SweetnLeo\Den\Auth\PasswordTokenRepository;
-use SweetnLeo\Den\Auth\RateLimit;
-use SweetnLeo\Den\Auth\RateLimiter;
-use SweetnLeo\Den\Http\AfterResponse;
+use Den\Auth\CredentialsRepository;
+use Den\Auth\PasswordLinkMailer;
+use Den\Auth\PasswordTokenRepository;
+use Den\Auth\RateLimit;
+use Den\Auth\RateLimiter;
+use Den\Http\AfterResponse;
 
 /**
  * POST {email}: emails a set-password link if the address belongs to a member.

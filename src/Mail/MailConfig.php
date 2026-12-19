@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Mail;
+namespace Den\Mail;
 
-use SweetnLeo\Den\Env;
+use Den\Env;
 use Symfony\Component\Mime\Address;
 
 final class MailConfig

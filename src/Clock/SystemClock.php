@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Clock;
+namespace Den\Clock;
 
 use DateTimeImmutable;
 use DateTimeZone;

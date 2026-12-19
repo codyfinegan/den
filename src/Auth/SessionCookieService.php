@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth;
+namespace Den\Auth;
 
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use SweetnLeo\Den\Config;
+use Den\Config;
 
 final class SessionCookieService
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth\Http;
+namespace Den\Auth\Http;
 
 use InvalidArgumentException;
 use League\Route\RouteGroup;

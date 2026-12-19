@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Support\Commands;
 
 use LogicException;
-use SweetnLeo\Den\Console\Command;
-use SweetnLeo\Den\Console\Output;
+use Den\Console\Command;
+use Den\Console\Output;
 
 /**
  * Test-only: building it throws, so it proves the runner only builds the command it runs.

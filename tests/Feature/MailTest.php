@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Mail\Mailer;
-use SweetnLeo\Den\Mail\Message;
+use Den\Mail\Mailer;
+use Den\Mail\Message;
 
 it('gives tests the in-memory mailer instead of a real one', function () {
     $mailer = $this->app->container()->get(Mailer::class);

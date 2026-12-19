@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth;
+namespace Den\Auth;
 
-use SweetnLeo\Den\Database\Database;
+use Den\Database\Database;
 
 final class RateLimiter
 {

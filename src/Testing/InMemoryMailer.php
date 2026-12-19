@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Testing;
+namespace Den\Testing;
 
-use SweetnLeo\Den\Mail\Mailer;
-use SweetnLeo\Den\Mail\Message;
+use Den\Mail\Mailer;
+use Den\Mail\Message;
 use Symfony\Component\Mime\Address;
 
 /**

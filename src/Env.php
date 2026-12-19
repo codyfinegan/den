@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den;
+namespace Den;
 
 final class Env
 {

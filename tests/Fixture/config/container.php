@@ -1,6 +1,6 @@
 <?php
 
-use SweetnLeo\Den\Security\Http\SignedLinkMiddleware;
+use Den\Security\Http\SignedLinkMiddleware;
 use Tests\Support\Commands\EchoCommand;
 use Tests\Support\Commands\ExitCodeCommand;
 use Tests\Support\Commands\ExplodingCommand;

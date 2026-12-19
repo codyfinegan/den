@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Scheduler;
+namespace Den\Scheduler;
 
 use LogicException;
-use SweetnLeo\Den\Console\Command;
+use Den\Console\Command;
 
 /**
  * The `den.tasks` entry, checked once: every class is a Task, names follow the command rule and

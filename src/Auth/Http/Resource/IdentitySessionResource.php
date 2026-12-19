@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth\Http\Resource;
+namespace Den\Auth\Http\Resource;
 
-use SweetnLeo\Den\Auth\Session;
+use Den\Auth\Session;
 
 final readonly class IdentitySessionResource
 {

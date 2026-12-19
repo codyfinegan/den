@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Auth\Identity;
-use SweetnLeo\Den\Auth\PlainPasswordLinkMailer;
-use SweetnLeo\Den\Config;
-use SweetnLeo\Den\Testing\InMemoryMailer;
+use Den\Auth\Identity;
+use Den\Auth\PlainPasswordLinkMailer;
+use Den\Config;
+use Den\Testing\InMemoryMailer;
 use Tests\TestCase;
 
 beforeEach(function () {

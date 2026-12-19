@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Config;
-use SweetnLeo\Den\Security\LinkSigner;
-use SweetnLeo\Den\Security\SignedLink;
-use SweetnLeo\Den\Security\SubjectKeys;
+use Den\Config;
+use Den\Security\LinkSigner;
+use Den\Security\SignedLink;
+use Den\Security\SubjectKeys;
 use Tests\TestCase;
 
 beforeEach(function () {

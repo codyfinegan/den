@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Security;
+namespace Den\Security;
 
 use LogicException;
 use Psr\Http\Message\ServerRequestInterface;

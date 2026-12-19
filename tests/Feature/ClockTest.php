@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Auth\SessionRepository;
+use Den\Auth\SessionRepository;
 
 // Everything here moves $this->clock (a FrozenClock, set up in TestCase) instead of
 // waiting, so it only passes once Den reads the time through ClockInterface.

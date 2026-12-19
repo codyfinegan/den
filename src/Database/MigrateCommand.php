@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Database;
+namespace Den\Database;
 
-use SweetnLeo\Den\Console\Command;
-use SweetnLeo\Den\Console\Output;
+use Den\Console\Command;
+use Den\Console\Output;
 
 /**
  * `migrate`: switches the database to WAL, then applies the `den.migrations` sources in order and

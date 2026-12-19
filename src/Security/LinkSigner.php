@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Security;
+namespace Den\Security;
 
 use InvalidArgumentException;
 use JsonException;
-use SweetnLeo\Den\Config;
+use Den\Config;
 
 /**
  * Signs and verifies links that carry a subject and a scope, e.g. "member 42's calendar feed".

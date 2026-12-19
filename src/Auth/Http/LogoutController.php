@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth\Http;
+namespace Den\Auth\Http;
 
 use League\Route\Http\Exception\UnauthorizedException;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use SweetnLeo\Den\Auth\Session;
-use SweetnLeo\Den\Auth\SessionCookieService;
-use SweetnLeo\Den\Auth\SessionRepository;
+use Den\Auth\Session;
+use Den\Auth\SessionCookieService;
+use Den\Auth\SessionRepository;
 
 final class LogoutController
 {

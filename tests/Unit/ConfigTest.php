@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Config;
+use Den\Config;
 use Tests\TestCase;
 
 beforeEach(function () {

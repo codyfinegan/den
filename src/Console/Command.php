@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Console;
+namespace Den\Console;
 
 interface Command
 {

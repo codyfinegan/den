@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Nyholm\Psr7\ServerRequest;
-use SweetnLeo\Den\Auth\Session;
-use SweetnLeo\Den\Auth\SessionRepository;
+use Den\Auth\Session;
+use Den\Auth\SessionRepository;
 
 // /maybe-me sits behind OptionalSessionMiddleware in the fixture app and answers
 // {session: bool, userId: ?int}. The required SessionMiddleware is covered in AuthTest.

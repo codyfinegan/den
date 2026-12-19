@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Http\AfterResponse;
+use Den\Http\AfterResponse;
 
 it('answers before the deferred work runs', function () {
     $response = $this->send('POST', '/deferred');

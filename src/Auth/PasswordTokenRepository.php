@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth;
+namespace Den\Auth;
 
 use InvalidArgumentException;
-use SweetnLeo\Den\Database\Database;
+use Den\Database\Database;
 
 /**
  * Single-use tokens for setting or resetting a password. The raw token goes in the emailed

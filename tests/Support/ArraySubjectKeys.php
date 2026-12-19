@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
-use SweetnLeo\Den\Security\SubjectKeys;
+use Den\Security\SubjectKeys;
 
 /**
  * Subject keys held in an array, so a test can add, change or remove them.

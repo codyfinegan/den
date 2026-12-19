@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Security\Http;
+namespace Den\Security\Http;
 
 use InvalidArgumentException;
 use League\Route\Http\Exception\NotFoundException;
@@ -11,8 +11,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use SweetnLeo\Den\Security\LinkSigner;
-use SweetnLeo\Den\Security\SignedLink;
+use Den\Security\LinkSigner;
+use Den\Security\SignedLink;
 
 final readonly class SignedLinkMiddleware implements MiddlewareInterface
 {

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use League\Route\Router;
-use SweetnLeo\Den\Auth\Http\AuthRoutes;
+use Den\Auth\Http\AuthRoutes;
 
 describe('a custom prefix and me path', function () {
     beforeEach(function () {

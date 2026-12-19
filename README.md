@@ -74,7 +74,7 @@ A minimal `public/index.php`:
 require __DIR__ . '/../vendor/autoload.php';
 
 try {
-    new \SweetnLeo\Den\Kernel(__DIR__ . '/..')
+    new \Den\Kernel(__DIR__ . '/..')
         ->boot()
         ->run();
 } catch (\Throwable $exception) {
@@ -142,7 +142,7 @@ from one call, `AuthRoutes::register()`:
 
 ```php
 use League\Route\Router;
-use SweetnLeo\Den\Auth\Http\AuthRoutes;
+use Den\Auth\Http\AuthRoutes;
 
 return static function (Router $r): void {
     AuthRoutes::register($r);
@@ -200,9 +200,9 @@ first, because they create the tables the app's migrations build on:
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Auth\Migrations;
-use SweetnLeo\Den\Database\Migrator;
-use SweetnLeo\Den\Kernel;
+use Den\Auth\Migrations;
+use Den\Database\Migrator;
+use Den\Kernel;
 
 require_once __DIR__ . '/../vendor/autoload.php';
 
@@ -339,7 +339,7 @@ Login and `/me` both return:
 { "csrfToken": "…", "expiresAt": 1797805743, "user": { "id": 1, "email": "user@example.test" } }
 ```
 
-To add fields, implement `SweetnLeo\Den\Auth\Http\SessionResponder` and bind it in the app's
+To add fields, implement `Den\Auth\Http\SessionResponder` and bind it in the app's
 `config/container.php`:
 
 ```php
@@ -391,7 +391,7 @@ each call:
 
 ## Sending mail
 
-Den sends email through `SweetnLeo\Den\Mail\Mailer`, bound to `SymfonyMailer`, which uses
+Den sends email through `Den\Mail\Mailer`, bound to `SymfonyMailer`, which uses
 [symfony/mailer](https://symfony.com/doc/current/mailer.html) transports. It needs two more env vars:
 
 | Var          | Meaning                                                                    |
@@ -439,7 +439,7 @@ A signed link lets someone act as a subject (usually a member) for one narrow pu
 signing in: a calendar feed URL, or an RSVP link in an email. The link carries the subject and a
 scope, plus a MAC; nothing is stored. It needs `APP_SECRET` (see [The app secret](#the-app-secret)).
 
-**Bind `SubjectKeys`.** The app implements `SweetnLeo\Den\Security\SubjectKeys`, which returns a
+**Bind `SubjectKeys`.** The app implements `Den\Security\SubjectKeys`, which returns a
 subject's current key (or `null` for an unknown subject). Store a random key per member, e.g.
 `bin2hex(random_bytes(16))` in a column. Changing it revokes every link signed for that member, and
 only theirs; changing `APP_SECRET` revokes everyone's. Den binds nothing for it:
@@ -505,13 +505,13 @@ use them for anything a full sign-in should guard.
 
 ## Time and testing
 
-Den reads the time only through `Psr\Clock\ClockInterface`, bound to `SweetnLeo\Den\Clock\SystemClock`
+Den reads the time only through `Psr\Clock\ClockInterface`, bound to `Den\Clock\SystemClock`
 (UTC). Anything of the app's that needs "now" should take the clock in its constructor rather than
 calling `time()`, so tests can control it. Den stores times as unix seconds.
 
 `Kernel`'s third argument takes extra PHP-DI definitions, added after the app's
 `config/container.php`, so a test can replace anything before the container builds it.
-`SweetnLeo\Den\Testing\FrozenClock` is a clock that stays still until moved:
+`Den\Testing\FrozenClock` is a clock that stays still until moved:
 
 ```php
 $clock = new FrozenClock(); // 2026-01-01 00:00:00 UTC unless given a time
@@ -526,7 +526,7 @@ $clock->jump(new DateTimeImmutable('2027-06-01 09:00:00 UTC'));
 Override definitions there, not with `$container->set()` after boot: PHP-DI keeps the instances it
 has already built, so a late `set()` misses them.
 
-Swap the mailer the same way, so tests never reach a real server. `SweetnLeo\Den\Testing\InMemoryMailer`
+Swap the mailer the same way, so tests never reach a real server. `Den\Testing\InMemoryMailer`
 keeps every message instead of sending it:
 
 ```php
@@ -543,7 +543,7 @@ $mailer->reset();
 
 ### After-response work
 
-`SweetnLeo\Den\Http\AfterResponse` holds work to do once the response has gone: inject it and call
+`Den\Http\AfterResponse` holds work to do once the response has gone: inject it and call
 `defer(fn () => …)`. `App::run()` sends the response, calls `fastcgi_finish_request()` where it
 exists (PHP-FPM), then runs the queue. An exception in one item is logged and the rest still run.
 It's also an easy way to keep mail out of a transaction.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth;
+namespace Den\Auth;
 
 use League\Route\Http\Exception\ForbiddenException;
 use Psr\Clock\ClockInterface;

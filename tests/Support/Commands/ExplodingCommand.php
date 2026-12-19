@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Support\Commands;
 
 use RuntimeException;
-use SweetnLeo\Den\Console\Command;
-use SweetnLeo\Den\Console\Output;
+use Den\Console\Command;
+use Den\Console\Output;
 
 /**
  * Test-only: throws while running.

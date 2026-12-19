@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Http\Middleware;
+namespace Den\Http\Middleware;
 
 use League\Route\Http\Exception\BadRequestException;
 use Psr\Http\Message\ResponseInterface;

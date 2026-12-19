@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use Psr\Http\Message\ServerRequestInterface;
-use SweetnLeo\Den\Http\AfterResponse;
-use SweetnLeo\Den\Mail\Mailer;
-use SweetnLeo\Den\Mail\Message;
+use Den\Http\AfterResponse;
+use Den\Mail\Mailer;
+use Den\Mail\Message;
 
 /**
  * Test-only: answers straight away and leaves an email on the after-response queue.

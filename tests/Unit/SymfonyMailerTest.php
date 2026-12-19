@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Mail\Attachment;
-use SweetnLeo\Den\Mail\MailConfig;
-use SweetnLeo\Den\Mail\MailException;
-use SweetnLeo\Den\Mail\Message;
-use SweetnLeo\Den\Mail\SymfonyMailer;
+use Den\Mail\Attachment;
+use Den\Mail\MailConfig;
+use Den\Mail\MailException;
+use Den\Mail\Message;
+use Den\Mail\SymfonyMailer;
 use Symfony\Component\Mailer\Envelope;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;

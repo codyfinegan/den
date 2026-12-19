@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth\Http;
+namespace Den\Auth\Http;
 
-use SweetnLeo\Den\Auth\Session;
+use Den\Auth\Session;
 
 interface SessionResponder
 {

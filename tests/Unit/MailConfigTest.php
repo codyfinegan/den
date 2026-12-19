@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Mail\MailConfig;
+use Den\Mail\MailConfig;
 use Symfony\Component\Mime\Exception\RfcComplianceException;
 
 it('reads the DSN and sender from env', function () {

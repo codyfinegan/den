@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Mail;
+namespace Den\Mail;
 
 final readonly class Attachment
 {

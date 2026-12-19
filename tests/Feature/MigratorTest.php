@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Auth\Migrations;
-use SweetnLeo\Den\Database\Migrator;
+use Den\Auth\Migrations;
+use Den\Database\Migrator;
 
 // setUp() has already migrated 'den-auth' into this test's database.
 

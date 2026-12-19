@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Scheduler;
+namespace Den\Scheduler;
 
 use DateTimeImmutable;
 use DateTimeZone;

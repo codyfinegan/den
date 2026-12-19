@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Testing;
+namespace Den\Testing;
 
 use DateInterval;
 use DateTimeImmutable;

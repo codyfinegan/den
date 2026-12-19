@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth;
+namespace Den\Auth;
 
-use SweetnLeo\Den\Config;
-use SweetnLeo\Den\Mail\Mailer;
-use SweetnLeo\Den\Mail\Message;
+use Den\Config;
+use Den\Mail\Mailer;
+use Den\Mail\Message;
 
 /**
  * Den's default password link email: plain text, linking to ORIGIN_URL + PATH.

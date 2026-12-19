@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Auth\RateLimit;
-use SweetnLeo\Den\Auth\RateLimiter;
+use Den\Auth\RateLimit;
+use Den\Auth\RateLimiter;
 
 // Written ahead of the limiter, against this shape (rename to match what you build):
 //   new RateLimit(name: string, window: int seconds, max: int)

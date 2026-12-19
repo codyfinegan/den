@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Auth\PasswordTokenRepository;
+use Den\Auth\PasswordTokenRepository;
 
 beforeEach(function () {
     $this->email = 'member@example.test';

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Http;
+namespace Den\Http;
 
 use League\Route\Http\Exception as HttpException;
 use Override;

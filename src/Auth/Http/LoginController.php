@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth\Http;
+namespace Den\Auth\Http;
 
 use League\Route\Http\Exception;
 use League\Route\Http\Exception\UnauthorizedException;
@@ -10,13 +10,13 @@ use Psr\Clock\ClockInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use SweetnLeo\Den\Auth\CredentialsRepository;
-use SweetnLeo\Den\Auth\Identity;
-use SweetnLeo\Den\Auth\RateLimit;
-use SweetnLeo\Den\Auth\RateLimiter;
-use SweetnLeo\Den\Auth\SessionCookieService;
-use SweetnLeo\Den\Auth\SessionRepository;
-use SweetnLeo\Den\Database\Database;
+use Den\Auth\CredentialsRepository;
+use Den\Auth\Identity;
+use Den\Auth\RateLimit;
+use Den\Auth\RateLimiter;
+use Den\Auth\SessionCookieService;
+use Den\Auth\SessionRepository;
+use Den\Database\Database;
 
 final class LoginController
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den;
+namespace Den;
 
 use League\Route\Router;
 use Nyholm\Psr7Server\ServerRequestCreator;
@@ -10,9 +10,9 @@ use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
-use SweetnLeo\Den\Http\AfterResponse;
-use SweetnLeo\Den\Http\Middleware\CorsMiddleware;
-use SweetnLeo\Den\Http\ResponseEmitter;
+use Den\Http\AfterResponse;
+use Den\Http\Middleware\CorsMiddleware;
+use Den\Http\ResponseEmitter;
 
 final class App implements RequestHandlerInterface
 {

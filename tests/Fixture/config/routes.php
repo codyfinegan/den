@@ -5,10 +5,10 @@
 use League\Route\RouteGroup;
 use League\Route\Router;
 use Psr\Http\Message\ServerRequestInterface;
-use SweetnLeo\Den\Auth\Http\AuthRoutes;
-use SweetnLeo\Den\Auth\Http\OptionalSessionMiddleware;
-use SweetnLeo\Den\Auth\Session;
-use SweetnLeo\Den\Security\SignedLink;
+use Den\Auth\Http\AuthRoutes;
+use Den\Auth\Http\OptionalSessionMiddleware;
+use Den\Auth\Session;
+use Den\Security\SignedLink;
 use Tests\Support\DeferringController;
 
 return static function (Router $r): void {

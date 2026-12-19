@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Mail\Message;
-use SweetnLeo\Den\Testing\InMemoryMailer;
+use Den\Mail\Message;
+use Den\Testing\InMemoryMailer;
 
 beforeEach(function () {
     $this->mailer = new InMemoryMailer();

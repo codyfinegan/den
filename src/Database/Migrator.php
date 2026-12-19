@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Database;
+namespace Den\Database;
 
 use Psr\Clock\ClockInterface;
 use Throwable;

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use SweetnLeo\Den\Console\Command;
-use SweetnLeo\Den\Console\Output;
-use SweetnLeo\Den\Console\Runner;
+use Den\Console\Command;
+use Den\Console\Output;
+use Den\Console\Runner;
 use Tests\Support\Commands\EchoCommand;
 
 // The fixture app adds four commands to Den's den.commands (which has migrate): test:echo, exit,
@@ -114,7 +114,7 @@ describe('listing commands', function () {
 describe('registering commands', function () {
     it('refuses a class that is not a command', function () {
         ($this->runner)([stdClass::class]);
-    })->throws(LogicException::class, 'stdClass does not implement SweetnLeo\Den\Console\Command');
+    })->throws(LogicException::class, 'stdClass does not implement Den\Console\Command');
 
     it('refuses two commands with the same name', function () {
         $twin = new class implements Command {

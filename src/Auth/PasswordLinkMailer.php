@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace SweetnLeo\Den\Auth;
+namespace Den\Auth;
 
 /**
  * Sends a member the link that sets their password. Den binds PlainPasswordLinkMailer; apps bind
