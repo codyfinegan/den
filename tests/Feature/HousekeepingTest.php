@@ -98,3 +98,16 @@ it('runs all three from schedule:run', function () {
         ->and($this->countRows('password_tokens'))->toBe(0)
         ->and($this->countRows('rate_limit_hits'))->toBe(1);
 });
+
+it('leaves cleanup to the scheduler when someone logs in', function () {
+    ($this->addSession)('stale', $this->now);
+    ($this->addHits)(RateLimit::loginEmail());
+    ($this->addHits)(RateLimit::loginIp());
+
+    ['response' => $response] = $this->login('member@example.test', 'correct-horse');
+
+    expect($response->getStatusCode())->toBe(200)
+        ->and(($this->column)("SELECT token_hash FROM sessions WHERE token_hash = 'stale'"))->toBe(['stale'])
+        ->and($this->countRows('sessions'))->toBe(2)
+        ->and($this->countRows('rate_limit_hits'))->toBe(4);
+});

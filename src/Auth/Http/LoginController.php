@@ -104,9 +104,6 @@ final class LoginController
 
         // The IP keeps its count: one success shouldn't reset a spray across many emails
         $this->rateLimiter->clear($emailLimit, $emailKey);
-        $this->rateLimiter->prune($emailLimit, $now);
-        $this->rateLimiter->prune($ipLimit, $now);
-        $this->sessionRepository->purgeExpired($now);
 
         $response = $this->responseFactory->createResponse(200);
         $response = $this->sessionCookieService->withSessionCookie($response, $rawToken)
