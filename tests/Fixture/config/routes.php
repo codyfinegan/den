@@ -9,6 +9,7 @@ use Den\Auth\Http\AuthRoutes;
 use Den\Auth\Http\OptionalSessionMiddleware;
 use Den\Auth\Session;
 use Den\Security\SignedLink;
+use Tests\Support\ContentController;
 use Tests\Support\DeferringController;
 
 return static function (Router $r): void {
@@ -40,6 +41,9 @@ return static function (Router $r): void {
 
     // Test-only: a bug in a controller, for the 500 response and its log entry.
     $r->post('/broken', static fn () => throw new RuntimeException('Query failed: secret detail'));
+
+    // Test-only: calendar, HTML and image responses, and errors on the same route.
+    $r->get('/content/{kind}', ContentController::class);
 
     // Test-only: leaves an email on the after-response queue.
     $r->post('/deferred', DeferringController::class);
