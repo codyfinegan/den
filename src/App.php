@@ -35,14 +35,14 @@ final class App implements RequestHandlerInterface
     {
         $request = $this->requestCreator->fromGlobals();
         $response = $this->handle($request);
+        ignore_user_abort(true);
         try {
-            $this->emitter->emit($response);
+            $this->emitter->emit($response, $request->getMethod());
         } finally {
             // Process the after queue always
             if (function_exists('fastcgi_finish_request')) {
                 fastcgi_finish_request();
             }
-            ignore_user_abort(true);
             $this->afterResponse->run();
         }
     }

@@ -8,7 +8,7 @@ use Psr\Http\Message\ResponseInterface;
 
 final class ResponseEmitter
 {
-    public function emit(ResponseInterface $response): void
+    public function emit(ResponseInterface $response, string $method): void
     {
         if (headers_sent()) {
             throw new \Exception('Headers already sent');
@@ -20,7 +20,28 @@ final class ResponseEmitter
             }
         }
 
-        http_response_code($response->getStatusCode());
-        echo $response->getBody();
+        $statusCode = $response->getStatusCode();
+        http_response_code($statusCode);
+
+        // Body-less status codes
+        if ($method === "HEAD" || $statusCode === 204 || $statusCode === 304) {
+            return;
+        }
+
+        $body = $response->getBody();
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        while (ob_get_level() > 0 && ob_end_flush()) {
+            // Condition handles the action
+        }
+
+        while (!$body->eof()) {
+            if (connection_aborted()) {
+                break;
+            }
+            echo $body->read(8192);
+        }
     }
 }
