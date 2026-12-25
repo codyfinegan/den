@@ -12,7 +12,8 @@
     "php-di/php-di": "^7.1",
     "psr/clock": "^1.0",
     "symfony/console": "^8.2",
-    "symfony/mailer": "^8.1"
+    "symfony/mailer": "^8.2.2",
+    "symfony/mime": "^8.2.2"
   },
   "require-dev": {
     "pestphp/pest": "^5.3",
