@@ -15,6 +15,7 @@ use Den\Database\MigrateCommand;
 use Den\Mail\MailConfig;
 use Den\Mail\Mailer;
 use Den\Mail\SymfonyMailer;
+use Den\Scheduler\ScheduleRunCommand;
 use Den\Scheduler\TaskList;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Clock\ClockInterface;
@@ -52,6 +53,7 @@ return [
     // Command classes for bin/console.php. Apps add theirs with \DI\add([...]).
     'den.commands' => [
         MigrateCommand::class,
+        ScheduleRunCommand::class,
     ],
 
     // Migration sources for `migrate`, source name => directory, run in this order. The app's own
