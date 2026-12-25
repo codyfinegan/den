@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace Den\Scheduler;
 
 use LogicException;
-use Den\Console\Command;
 
 /**
- * The `den.tasks` entry, checked once: every class is a Task, names follow the command rule and
+ * The `den.tasks` entry, checked once: every class is a Task, names follow the
+ * rule (lowercase words of letters, digits and dashes, separated by :) and
  * are unique. Keeps registration order, which is the order tasks run in.
  */
 final readonly class TaskList
 {
+    private const string NAME_PATTERN = '/^[a-z][a-z0-9-]*(:[a-z][a-z0-9-]*)*$/';
+
     /** @var array<string, class-string<Task>> task name => class */
     private array $tasks;
 
@@ -27,7 +29,7 @@ final readonly class TaskList
                 throw new LogicException(sprintf('%s does not implement %s', $class, Task::class));
             }
             $name = $class::name();
-            if (preg_match(Command::NAME_PATTERN, $name) !== 1) {
+            if (preg_match(self::NAME_PATTERN, $name) !== 1) {
                 throw new LogicException(sprintf('%s has an invalid task name "%s"', $class, $name));
             }
             if (isset($byName[$name])) {

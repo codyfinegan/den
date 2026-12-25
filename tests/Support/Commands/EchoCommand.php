@@ -4,28 +4,37 @@ declare(strict_types=1);
 
 namespace Tests\Support\Commands;
 
-use Den\Console\Command;
-use Den\Console\Output;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
+use Symfony\Component\Console\Output\ConsoleOutputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Test-only: writes each argument on its own line, and `--error=x` to stderr.
  */
-final class EchoCommand implements Command
+#[AsCommand(name: 'test:echo', description: 'Writes its arguments back')]
+final class EchoCommand extends Command
 {
-    public static function name(): string
+    protected function configure(): void
     {
-        return 'test:echo';
+        $this
+            ->addArgument('args', InputArgument::IS_ARRAY)
+            ->addOption('error', null, InputOption::VALUE_REQUIRED);
     }
 
-    public static function description(): string
+    protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        return 'Writes its arguments back';
-    }
+        foreach ($input->getArgument('args') as $arg) {
+            $output->writeln($arg);
+        }
 
-    public function run(array $args, Output $output): int
-    {
-        foreach ($args as $arg) {
-            str_starts_with($arg, '--error=') ? $output->error(substr($arg, 8)) : $output->line($arg);
+        $error = $input->getOption('error');
+        if ($error !== null) {
+            $stderr = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+            $stderr->writeln($error);
         }
 
         return self::SUCCESS;

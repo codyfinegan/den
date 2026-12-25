@@ -4,26 +4,25 @@ declare(strict_types=1);
 
 namespace Tests\Support\Commands;
 
-use Den\Console\Command;
-use Den\Console\Output;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputArgument;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 
 /**
- * Test-only: returns the exit code given as its first argument.
+ * Test-only: returns the exit code given as its argument.
  */
-final class ExitCodeCommand implements Command
+#[AsCommand(name: 'exit', description: 'Exits with the given code')]
+final class ExitCodeCommand extends Command
 {
-    public static function name(): string
+    protected function configure(): void
     {
-        return 'exit';
+        $this->addArgument('code', InputArgument::OPTIONAL, default: '0');
     }
 
-    public static function description(): string
+    protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        return 'Exits with the given code';
-    }
-
-    public function run(array $args, Output $output): int
-    {
-        return (int) ($args[0] ?? 0);
+        return (int) $input->getArgument('code');
     }
 }

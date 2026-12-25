@@ -86,5 +86,5 @@ it('refuses two tasks with the same name', function () {
 
 it('refuses a name that breaks the naming rule', function (string $name) {
     new TaskList([($this->namedTask)($name)]);
-})->with(['', 'Den:purge', 'den purge', 'den::purge', 'den:'])
+})->with(['', 'Den:purge', 'den purge', 'den::purge', 'den:', '1purge'])
     ->throws(LogicException::class, 'has an invalid task name');

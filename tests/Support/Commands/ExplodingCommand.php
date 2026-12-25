@@ -5,27 +5,20 @@ declare(strict_types=1);
 namespace Tests\Support\Commands;
 
 use RuntimeException;
-use Den\Console\Command;
-use Den\Console\Output;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * Test-only: throws while running.
  */
-final class ExplodingCommand implements Command
+#[AsCommand(name: 'test:explode', description: 'Throws')]
+final class ExplodingCommand extends Command
 {
-    public static function name(): string
+    protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        return 'test:explode';
-    }
-
-    public static function description(): string
-    {
-        return 'Throws';
-    }
-
-    public function run(array $args, Output $output): int
-    {
-        $output->line('about to fail');
+        $output->writeln('about to fail');
 
         throw new RuntimeException('boom');
     }

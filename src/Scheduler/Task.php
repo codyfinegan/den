@@ -14,7 +14,7 @@ interface Task
 {
     /**
      * Stored in the database as the task's key, so keep it stable: a renamed task looks never-run.
-     * Same rule as command names, e.g. 'den:purge-sessions'.
+     * Lowercase words of letters, digits and dashes, separated by ':', e.g. 'den:purge-sessions'.
      */
     public static function name(): string;
 

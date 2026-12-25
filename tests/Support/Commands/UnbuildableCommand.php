@@ -5,31 +5,17 @@ declare(strict_types=1);
 namespace Tests\Support\Commands;
 
 use LogicException;
-use Den\Console\Command;
-use Den\Console\Output;
+use Symfony\Component\Console\Attribute\AsCommand;
+use Symfony\Component\Console\Command\Command;
 
 /**
- * Test-only: building it throws, so it proves the runner only builds the command it runs.
+ * Test-only: building it throws, so it proves the console only builds the command it runs.
  */
-final class UnbuildableCommand implements Command
+#[AsCommand(name: 'test:unbuildable', description: 'Can never be built')]
+final class UnbuildableCommand extends Command
 {
     public function __construct()
     {
         throw new LogicException('UnbuildableCommand was built');
-    }
-
-    public static function name(): string
-    {
-        return 'test:unbuildable';
-    }
-
-    public static function description(): string
-    {
-        return 'Can never be built';
-    }
-
-    public function run(array $args, Output $output): int
-    {
-        return self::SUCCESS;
     }
 }

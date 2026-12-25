@@ -1,13 +1,5 @@
 <?php
 
-use Nyholm\Psr7\Factory\Psr17Factory;
-use Psr\Clock\ClockInterface;
-use Psr\Http\Message\RequestFactoryInterface;
-use Psr\Http\Message\ResponseFactoryInterface;
-use Psr\Http\Message\ServerRequestFactoryInterface;
-use Psr\Http\Message\StreamFactoryInterface;
-use Psr\Http\Message\UploadedFileFactoryInterface;
-use Psr\Http\Message\UriFactoryInterface;
 use Den\Auth\Http\IdentitySessionResponder;
 use Den\Auth\Http\SessionResponder;
 use Den\Auth\Migrations;
@@ -15,7 +7,7 @@ use Den\Auth\PasswordLinkMailer;
 use Den\Auth\PlainPasswordLinkMailer;
 use Den\Clock\SystemClock;
 use Den\Config;
-use Den\Console\Runner;
+use Den\Console\Factory as ConsoleFactory;
 use Den\Database\CoreMigrations;
 use Den\Database\Database;
 use Den\Database\Factory;
@@ -24,6 +16,16 @@ use Den\Mail\MailConfig;
 use Den\Mail\Mailer;
 use Den\Mail\SymfonyMailer;
 use Den\Scheduler\TaskList;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Clock\ClockInterface;
+use Psr\Container\ContainerInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ServerRequestFactoryInterface;
+use Psr\Http\Message\StreamFactoryInterface;
+use Psr\Http\Message\UploadedFileFactoryInterface;
+use Psr\Http\Message\UriFactoryInterface;
+use Symfony\Component\Console\Application;
 use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
 
@@ -67,5 +69,9 @@ return [
     MigrateCommand::class => \DI\autowire()
         ->constructorParameter('sources', \DI\get('den.migrations'))
         ->constructorParameter('appDir', \DI\string('{den.base_dir}/migrations')),
-    Runner::class => \DI\autowire()->constructorParameter('commands', \DI\get('den.commands')),
+
+    Application::class => fn(ContainerInterface $container) => ConsoleFactory::create(
+        $container,
+        $container->get('den.commands')
+    ),
 ];
