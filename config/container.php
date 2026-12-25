@@ -20,6 +20,9 @@ use Den\Mail\Mailer;
 use Den\Mail\SymfonyMailer;
 use Den\Scheduler\ScheduleRunCommand;
 use Den\Scheduler\TaskList;
+use Monolog\Formatter\LineFormatter;
+use Monolog\Handler\ErrorLogHandler;
+use Monolog\Logger;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
@@ -29,6 +32,7 @@ use Psr\Http\Message\ServerRequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Psr\Http\Message\UploadedFileFactoryInterface;
 use Psr\Http\Message\UriFactoryInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Mailer\Transport;
 use Symfony\Component\Mailer\Transport\TransportInterface;
@@ -49,6 +53,16 @@ return [
     PasswordLinkMailer::class => \DI\get(PlainPasswordLinkMailer::class),
 
     ClockInterface::class => \DI\get(SystemClock::class),
+
+    LoggerInterface::class => function (): LoggerInterface {
+        $logger = new Logger('den');
+        $formatter = new LineFormatter()->includeStacktraces();
+        $handler = new ErrorLogHandler()->setFormatter($formatter);
+        $logger->pushHandler($handler);
+
+        return $logger;
+    },
+
     MailConfig::class => fn() => MailConfig::fromEnv(),
     TransportInterface::class => fn(MailConfig $config) => Transport::fromDsn($config->mailerDsn),
     Mailer::class => \DI\get(SymfonyMailer::class),

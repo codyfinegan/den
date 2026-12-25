@@ -38,6 +38,9 @@ return static function (Router $r): void {
     $r->get('/signed/no-placeholder', $signedLink)->lazyMiddleware('signed-link.feed');
     $r->get('/signed/unguarded/{token}', $signedLink);
 
+    // Test-only: a bug in a controller, for the 500 response and its log entry.
+    $r->post('/broken', static fn () => throw new RuntimeException('Query failed: secret detail'));
+
     // Test-only: leaves an email on the after-response queue.
     $r->post('/deferred', DeferringController::class);
 };

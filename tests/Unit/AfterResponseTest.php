@@ -3,9 +3,13 @@
 declare(strict_types=1);
 
 use Den\Http\AfterResponse;
+use Monolog\Handler\TestHandler;
+use Monolog\Level;
+use Monolog\Logger;
+use Psr\Log\NullLogger;
 
 beforeEach(function () {
-    $this->queue = new AfterResponse();
+    $this->queue = new AfterResponse(new NullLogger());
     $this->ran = [];
 });
 
@@ -58,26 +62,19 @@ it('runs work deferred while the queue is running', function () {
 });
 
 it('logs a failing item and carries on with the rest', function () {
-    $log = (string) tempnam(sys_get_temp_dir(), 'den-log-');
-    $previous = ini_set('error_log', $log);
+    $log = new TestHandler();
+    $queue = new AfterResponse(new Logger('test', [$log]));
+    $failure = new RuntimeException('SMTP is down');
 
-    try {
-        $this->queue->defer(function () {
-            throw new RuntimeException('SMTP is down');
-        });
-        $this->queue->defer(function () {
-            $this->ran[] = 'after the failure';
-        });
-
-        $this->queue->run();
-    } finally {
-        ini_set('error_log', (string) $previous);
-    }
-
-    $logged = (string) file_get_contents($log);
-    unlink($log);
+    $queue->defer(fn () => throw $failure);
+    $queue->defer(function () {
+        $this->ran[] = 'after the failure';
+    });
+    $queue->run();
 
     expect($this->ran)->toBe(['after the failure'])
-        ->and($logged)->toContain('RuntimeException: SMTP is down')
-        ->and($this->queue->count())->toBe(0);
+        ->and($queue->count())->toBe(0)
+        ->and($log->getRecords())->toHaveCount(1)
+        ->and($log->getRecords()[0]->level)->toBe(Level::Error)
+        ->and($log->getRecords()[0]->context)->toBe(['exception' => $failure]);
 });

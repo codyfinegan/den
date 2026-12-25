@@ -6,20 +6,32 @@ namespace Den\Http;
 
 use League\Route\Http\Exception as HttpException;
 use Override;
+use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 final class ErrorSafeJsonStrategy extends \League\Route\Strategy\JsonStrategy
 {
+    public function __construct(
+        private LoggerInterface $logger,
+        ResponseFactoryInterface $responseFactory,
+        int $jsonFlags = 0
+    ) {
+        parent::__construct($responseFactory, $jsonFlags);
+    }
+
     #[Override]
     public function getThrowableHandler(): MiddlewareInterface
     {
-        return new class ($this->responseFactory->createResponse()) implements MiddlewareInterface {
-            public function __construct(protected readonly ResponseInterface $response)
-            {
+        return new class ($this->responseFactory->createResponse(), $this->logger) implements MiddlewareInterface {
+            public function __construct(
+                protected readonly ResponseInterface $response,
+                private LoggerInterface $logger,
+            ) {
             }
 
             public function process(
@@ -35,7 +47,7 @@ final class ErrorSafeJsonStrategy extends \League\Route\Strategy\JsonStrategy
                         return $exception->buildJsonResponse($response);
                     }
 
-                    error_log((string)$exception);
+                    $this->logger->error('Unhandled exception', ['exception' => $exception]);
                     $response->getBody()->write('{"status_code": 500, "reason_phrase": "Internal Server Error"}');
                     $response = $response->withAddedHeader('content-type', 'application/json');
                     return $response->withStatus(500);

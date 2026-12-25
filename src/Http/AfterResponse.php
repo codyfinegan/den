@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Den\Http;
 
+use Psr\Log\LoggerInterface;
+
 final class AfterResponse
 {
     /**
@@ -11,13 +13,18 @@ final class AfterResponse
      */
     private array $queue = [];
 
+    public function __construct(
+        private LoggerInterface $logger,
+    ) {
+    }
+
     public function run(): void
     {
         while ($work = array_shift($this->queue)) {
             try {
                 $work();
             } catch (\Throwable $e) {
-                error_log((string) $e);
+                $this->logger->error('After-response work failed', ['exception' => $e]);
             }
         }
     }
