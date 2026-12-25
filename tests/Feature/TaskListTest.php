@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Den\Auth\Tasks\PruneRateLimitsTask;
+use Den\Auth\Tasks\PurgePasswordTokensTask;
+use Den\Auth\Tasks\PurgeSessionsTask;
 use Den\Scheduler\Schedule;
 use Den\Scheduler\Task;
 use Den\Scheduler\TaskList;
@@ -32,9 +35,12 @@ beforeEach(function () {
     };
 });
 
-it('comes from den.tasks, which is empty until something registers a task', function () {
-    expect($this->app->container()->get('den.tasks'))->toBe([])
-        ->and($this->app->container()->get(TaskList::class)->all())->toBe([]);
+it('comes from den.tasks, which starts with Den\'s housekeeping', function () {
+    expect($this->app->container()->get(TaskList::class)->all())->toBe([
+        'den:prune-rate-limits' => PruneRateLimitsTask::class,
+        'den:purge-password-tokens' => PurgePasswordTokensTask::class,
+        'den:purge-sessions' => PurgeSessionsTask::class,
+    ]);
 });
 
 it('keeps tasks in registration order, keyed by name', function () {

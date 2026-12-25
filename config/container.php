@@ -5,6 +5,9 @@ use Den\Auth\Http\SessionResponder;
 use Den\Auth\Migrations;
 use Den\Auth\PasswordLinkMailer;
 use Den\Auth\PlainPasswordLinkMailer;
+use Den\Auth\Tasks\PruneRateLimitsTask;
+use Den\Auth\Tasks\PurgePasswordTokensTask;
+use Den\Auth\Tasks\PurgeSessionsTask;
 use Den\Clock\SystemClock;
 use Den\Config;
 use Den\Console\Factory as ConsoleFactory;
@@ -65,7 +68,11 @@ return [
     ],
 
     // Task classes for schedule:run, run in this order. Apps add theirs with \DI\add([...]).
-    'den.tasks' => [],
+    'den.tasks' => [
+        PruneRateLimitsTask::class,
+        PurgePasswordTokensTask::class,
+        PurgeSessionsTask::class,
+    ],
     TaskList::class => \DI\autowire()->constructorParameter('tasks', \DI\get('den.tasks')),
 
     MigrateCommand::class => \DI\autowire()
