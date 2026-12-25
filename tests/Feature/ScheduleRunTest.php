@@ -3,6 +3,9 @@
 declare(strict_types=1);
 
 use Den\Scheduler\Lease;
+use Monolog\Handler\TestHandler;
+use Monolog\Level;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\ApplicationTester;
@@ -18,6 +21,8 @@ beforeEach(function () {
     $this->log = $this->app->container()->get(TaskLog::class);
     $this->lease = $this->app->container()->get(Lease::class);
     $this->start = $this->clock->now()->getTimestamp();
+    $this->errors = new TestHandler();
+    $this->app->container()->get(LoggerInterface::class)->setHandlers([$this->errors]);
 
     // Runs schedule:run as cron would, with these tasks registered. Call it once with tasks, then
     // without to run the same list again.
@@ -127,6 +132,19 @@ describe('failing tasks', function () {
                 'last_error' => "RuntimeException: bad <info>input</info>\nsecond line",
             ])
             ->and(($this->taskRun)('test:quarter-hourly')['last_error'])->toBeNull();
+    });
+
+    it('logs each failure with its exception, and nothing for a task that works', function () {
+        ($this->scheduleRun)(FailingTask::class, QuarterHourlyTask::class, UnbuildableTask::class);
+
+        $records = $this->errors->getRecords();
+        expect($records)->toHaveCount(2)
+            ->and($records[0]->level)->toBe(Level::Error)
+            ->and($records[0]->message)->toBe('Scheduled task failed')
+            ->and($records[0]->context['task'])->toBe('test:failing')
+            ->and($records[0]->context['exception'])->toBeInstanceOf(RuntimeException::class)
+            ->and($records[1]->context['task'])->toBe('test:unbuildable')
+            ->and($records[1]->context['exception'])->toBeInstanceOf(LogicException::class);
     });
 
     it('treats a task that cannot be built as a failed run', function () {

@@ -7,6 +7,7 @@ namespace Den\Scheduler;
 use DateTimeImmutable;
 use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
@@ -16,7 +17,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 /**
  * `schedule:run`: runs the `den.tasks` that are due, one after another. Meant for cron, every minute:
- * it prints only failures, and does nothing while another run holds the lease.
+ * it prints only failures (and logs them in full), and does nothing while another run holds the lease.
  */
 #[AsCommand('schedule:run', 'Run the scheduled tasks that are due')]
 final class ScheduleRunCommand extends Command
@@ -30,6 +31,7 @@ final class ScheduleRunCommand extends Command
         private readonly Lease $lease,
         private readonly TaskRunRepository $taskRunRepository,
         private readonly ClockInterface $clock,
+        private readonly LoggerInterface $logger,
     ) {
         parent::__construct();
     }
@@ -82,6 +84,9 @@ final class ScheduleRunCommand extends Command
         try {
             $this->container->get($class)->run($now);
         } catch (\Throwable $exception) {
+            // Logged first, for the stack trace, and in case recording the failure fails too.
+            $this->logger->error('Scheduled task failed', ['task' => $name, 'exception' => $exception]);
+
             $error = $exception::class . ': ' . $exception->getMessage();
             $this->taskRunRepository->failed($name, $this->clock->now()->getTimestamp(), $error);
             // One line per failure, and escaped: Symfony reads <...> as formatting.

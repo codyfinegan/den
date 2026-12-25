@@ -377,8 +377,9 @@ Or, with the app in Docker Compose, from the host's cron (`-T` because cron has 
   can leave `-wal` and `-shm` files beside the database that the web app can't write to.
 - **Cron doesn't load the app's environment variables.** Outside Docker, make sure the cron line sets
   them. `docker compose exec` uses the container's.
-- **It only prints failures**, one line each, and `logger` sends those to syslog. It exits with `1` if
-  any task failed. The `task_runs` table has each task's last start, finish and error.
+- **It only prints failures**, one line each, and exits with `1` if any task failed. Each failure is also
+  logged in full, with its stack trace. By default that goes to stderr too, so `logger` sends both to
+  syslog. The `task_runs` table has each task's last start, finish and error.
 - **Overlapping runs are safe.** A run holds a lease, and another that starts meanwhile exits quietly.
 - **Keep each task under 5 minutes.** The lease lasts that long and is renewed after each task. During a
   longer one, another cron run can take over and start other due tasks alongside it. The first run
