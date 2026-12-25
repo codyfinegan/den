@@ -1,10 +1,12 @@
 # Den
 
-A small PSR-15 JSON API framework with a kernel, error handling, CORS, SQLite, migrations and cookie-session auth.
+A small PSR-15 JSON API framework with a kernel, error handling, CORS, SQLite, migrations, console
+commands, scheduled tasks and cookie-session auth.
 
-Den is built on [league/route](https://route.thephpleague.com), [PHP-DI](https://php-di.org) and
-[nyholm/psr7](https://github.com/Nyholm/psr7). It's on `0.x`, so expect the API to move:
-a breaking change bumps the minor version (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+Den is built on [league/route](https://route.thephpleague.com), [PHP-DI](https://php-di.org),
+[nyholm/psr7](https://github.com/Nyholm/psr7) and
+[symfony/console](https://symfony.com/doc/current/components/console.html). It's on `0.x`, so expect
+the API to move: a breaking change bumps the minor version (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 
 ## Requirements
 
@@ -22,13 +24,13 @@ release:
     { "type": "vcs", "url": "https://github.com/codyfinegan/den" }
   ],
   "require": {
-    "sweetnleo/den": "^0.2"
+    "sweetnleo/den": "^0.4"
   }
 }
 ```
 
-On `0.x`, `^0.2` accepts `0.2.*` only, so it picks up fixes but never a breaking release. Moving to
-the next minor version (`^0.3`) is a deliberate change in the app's `composer.json`; see
+On `0.x`, `^0.4` accepts `0.4.*` only, so it picks up fixes but never a breaking release. Moving to
+the next minor version (`^0.5`) is a deliberate change in the app's `composer.json`; see
 [Upgrading](#upgrading) for what each one needs.
 
 Composer downloads the tag's archive, which leaves out Den's tests and tooling (see
@@ -59,7 +61,7 @@ a tagged release and `composer update sweetnleo/den` in the app.
 config/routes.php      returns fn (Router $r): void
 config/container.php   returns an array of PHP-DI definitions (may be empty)
 public/index.php       new Kernel(<base dir>)->boot()->run()
-bin/migrate.php        runs the migrator (see Migrations)
+bin/console.php        runs commands: migrate, schedule:run and the app's own (see Console)
 migrations/            the app's own .sql files
 ```
 
@@ -189,51 +191,205 @@ $r->get('/sessions', SessionListController::class)
   `X-CSRF-Token` gets a `403`, not a silent sign-out. A request with no session isn't
   authenticated, so it has nothing to protect and passes.
 
-## Migrations
+## Console
 
-`Migrator::migrate()` takes an ordered map of source name to directory. Den's own migrations come
-first, because they create the tables the app's migrations build on:
+Den's commands and the app's run through one script, `bin/console.php`, which the app provides:
 
 ```php
 <?php
-// bin/migrate.php
+// bin/console.php
 
 declare(strict_types=1);
 
-use Den\Auth\Migrations;
-use Den\Database\Migrator;
 use Den\Kernel;
+use Symfony\Component\Console\Application;
 
-require_once __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/../vendor/autoload.php';
 
-$migrator = new Kernel(__DIR__ . '/..')->container()->get(Migrator::class);
-
-try {
-    $migrator->enableWal();
-} catch (\RuntimeException $e) {
-    fwrite(STDERR, $e->getMessage() . PHP_EOL);
-    exit(1);
-}
-
-$migrator->migrate(sources: [
-    'den-auth' => Migrations::DIR,
-    'app' => __DIR__ . '/../migrations',
-]);
+new Kernel(dirname(__DIR__))->container()->get(Application::class)->run();
 ```
 
+`php bin/console.php` on its own lists the commands. Den registers two: `migrate` (see
+[Migrations](#migrations)) and `schedule:run` (see [Scheduled tasks](#scheduled-tasks)).
+
+Commands need the same environment variables as the web app, because both build the same `Config`.
+
+### Adding a command
+
+Write a [Symfony command](https://symfony.com/doc/current/console.html): extend `Command` and give it
+an `#[AsCommand]` name and description. The container builds it, so it can take any service in its
+constructor:
+
+```php
+#[AsCommand('user:create', 'Create a user who has no password yet')]
+final class CreateUserCommand extends Command
+{
+    public function __construct(
+        private readonly Database $database,
+        private readonly ClockInterface $clock,
+    ) {
+        parent::__construct();
+    }
+
+    protected function configure(): void
+    {
+        $this->addArgument('email', InputArgument::REQUIRED);
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $this->database
+            ->prepare('INSERT INTO users (email, created_at) VALUES (:email, :now)')
+            ->execute([
+                'email' => $input->getArgument('email'),
+                'now' => $this->clock->now()->getTimestamp(),
+            ]);
+
+        return self::SUCCESS;
+    }
+}
+```
+
+Then add it to `den.commands`:
+
+```php
+// config/container.php
+'den.commands' => \DI\add([CreateUserCommand::class]),
+```
+
+- **Use `\DI\add()`**, here and for the other `den.*` lists below. A plain array replaces Den's list
+  and drops its commands.
+- A class that isn't a `Command`, has no `#[AsCommand]`, or repeats another command's name stops the
+  console with an error naming it.
+- A command is only built when it runs, so listing them doesn't open the database or need mail
+  settings.
+
+## Migrations
+
+```sh
+php bin/console.php migrate
+```
+
+This applies every migration that hasn't run yet and prints each one, or `Nothing to migrate.` It
+runs Den's own first (`den-core`, then `den-auth`), because they create the tables the app's build
+on, and the app's `migrations/` directory last, as `app`. An app without that directory is fine.
+
+If one fails, the command names the file and exits with `1`. Files before it stay applied.
+
+To add another source, such as a library's migrations, add its name and directory:
+
+```php
+// config/container.php
+'den.migrations' => \DI\add(['acme-billing' => __DIR__ . '/../vendor/acme/billing/migrations']),
+```
+
+- **Never rename a source.** Files are recorded by source name, so a renamed source runs all its
+  files again.
 - Each source's `*.sql` files run in name order, so number them: `001_users.sql`, `002_…`.
 - Each file runs once, in its own `BEGIN IMMEDIATE` transaction, and is recorded in a `migrations`
   table by source and file name. A file that fails is rolled back completely and not recorded.
 - Two processes migrating at once (for example two containers starting together) don't both apply
   a file: the check runs inside the write lock.
 - Never rename or edit a file once it has run anywhere; add a new one instead.
-- Call `enableWal()` before `migrate()`. It throws if SQLite can't switch to WAL mode.
+- `migrate` also switches the database to WAL mode, and fails if SQLite can't.
+- To migrate from code, such as a test's setup, call `Migrator::migrate()` with the same map of
+  source name to directory. It returns the files it applied.
+
+## Scheduled tasks
+
+One cron line runs `schedule:run` every minute, and Den works out which tasks are due.
+
+### Writing a task
+
+Implement `Den\Scheduler\Task`. This one prunes the `rsvp.ip` bucket from
+[Rate limiting](#rate-limiting):
+
+```php
+final class PruneRsvpLimitsTask implements Task
+{
+    public function __construct(private readonly RateLimiter $rateLimiter)
+    {
+    }
+
+    public static function name(): string
+    {
+        return 'app:prune-rsvp-limits';
+    }
+
+    public static function schedule(): Schedule
+    {
+        return Schedule::everyMinutes(15);
+    }
+
+    public function run(DateTimeImmutable $now): void
+    {
+        $this->rateLimiter->prune(AppLimits::rsvpIp(), $now->getTimestamp());
+    }
+}
+```
+
+```php
+// config/container.php
+'den.tasks' => \DI\add([PruneRsvpLimitsTask::class]),
+```
+
+There are two schedules:
+
+| Schedule                                       | Due                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| `Schedule::everyMinutes(15)`                   | at least 15 minutes after the last start                   |
+| `Schedule::dailyAt('09:00', 'Pacific/Auckland')` | once a day from that local time, including on days the clocks change |
+
+- **A task that has never run is due straight away**, daily ones included, whatever the time.
+- **Keep the name stable.** It's the task's key in the database, so a renamed task looks never-run.
+  Use lowercase words of letters, digits and dashes, separated by `:`.
+- **Throw to report a failure.** Den records the error and carries on with the next task. The failed
+  one waits for its next turn, so a daily task that fails tries again the next day.
+- **Use `$now` for the time.** It's when the run started, and every task in the run gets the same one.
+
+### Den's own tasks
+
+| Task                        | Runs                | Deletes                                                 |
+| --------------------------- | ------------------- | ------------------------------------------------------- |
+| `den:prune-rate-limits`     | every 15 minutes    | old hits in Den's `login.*` and `password.*` buckets    |
+| `den:purge-password-tokens` | daily at 04:00 UTC  | used and expired password tokens                        |
+| `den:purge-sessions`        | every 60 minutes    | expired sessions                                        |
+
+**Nothing else deletes these rows**, so without the cron line they build up forever. They're only
+wasted space: Den never accepts an expired session or token, whether or not it's been deleted.
+
+### Running it
+
+In development, run `php bin/console.php schedule:run` by hand. In production, run it every minute
+from cron:
+
+```
+* * * * * cd /path/to/app && php bin/console.php schedule:run 2>&1 | logger -t den-schedule
+```
+
+Or, with the app in Docker Compose, from the host's cron (`-T` because cron has no terminal):
+
+```
+* * * * * cd /path/to/app && docker compose exec -T php php bin/console.php schedule:run 2>&1 | logger -t den-schedule
+```
+
+- **Run it as the same user as PHP-FPM**, with `crontab -u` or `docker compose exec -u`. A run as root
+  can leave `-wal` and `-shm` files beside the database that the web app can't write to.
+- **Cron doesn't load the app's environment variables.** Outside Docker, make sure the cron line sets
+  them. `docker compose exec` uses the container's.
+- **It only prints failures**, one line each, and `logger` sends those to syslog. It exits with `1` if
+  any task failed. The `task_runs` table has each task's last start, finish and error.
+- **Overlapping runs are safe.** A run holds a lease, and another that starts meanwhile exits quietly.
+- **Keep each task under 5 minutes.** The lease lasts that long and is renewed after each task. During a
+  longer one, another cron run can take over and start other due tasks alongside it. The first run
+  then stops after its current task and reports it.
 
 ## Auth
 
 ### Tables
 
-Den's `den-auth` migrations create:
+Den's `den-auth` migrations create these (`den-core` adds `task_runs` and `scheduler_lease` for the
+scheduler):
 
 | Table            | Columns                                                                  |
 | ---------------- | ------------------------------------------------------------------------ |
@@ -244,7 +400,8 @@ Den's `den-auth` migrations create:
 
 Apps add their own user columns in their own migrations, for example
 `ALTER TABLE users ADD COLUMN name TEXT;`. Den only reads and writes the columns above. It doesn't
-create users either: insert them with your own command or migration, using `password_hash()`.
+create users either: insert them with your own command (see [Adding a command](#adding-a-command)) or
+migration, using `password_hash()` if they start with a password.
 
 ### Sessions and the cookie
 
@@ -316,8 +473,8 @@ $token = $tokens->create($userId, PasswordTokenRepository::INVITE_LIFETIME, $now
 $passwordLinkMailer->send(new Identity($userId, $email), $token, PasswordTokenRepository::INVITE_LIFETIME);
 ```
 
-Used and expired tokens stay in the table until `PasswordTokenRepository::purge($now)` removes
-them; 0.4 will run it on a schedule.
+The `den:purge-password-tokens` task deletes used and expired tokens once a day (see
+[Scheduled tasks](#scheduled-tasks)).
 
 ### Responses
 
@@ -385,9 +542,10 @@ each call:
   or every attempt, depending on what you're limiting).
 - Keys are stored only as a SHA-256 hash of bucket and key, so no email or IP sits in the table.
   The limiter doesn't normalise keys: lowercase and trim emails yourself, as login does.
-- Bucket names are stored as plain text and mustn't contain `::`. Den's own start with `login.`.
-- Nothing prunes automatically yet. Login prunes its own buckets after each success; call
-  `prune()` for yours somewhere similar until Den has a scheduler.
+- Bucket names are stored as plain text and mustn't contain `::`. Den's own start
+  with `login.` and `password.`.
+- `den:prune-rate-limits` prunes Den's own buckets only. Prune yours with a task of your own, like the
+  one in [Writing a task](#writing-a-task).
 
 ## Sending mail
 
@@ -578,6 +736,33 @@ expect($mailer->sent())->toHaveCount(1);
   commits, and returns its result, or rolls back and rethrows. Transactions don't nest.
 
 ## Upgrading
+
+### From 0.3 to 0.4
+
+1. Change the constraint to `"sweetnleo/den": "^0.4"` and run `composer update sweetnleo/den -W`.
+   Den now needs `symfony/mailer` and `symfony/mime` 8.2.2 or later, for security fixes; `-W` lets
+   Composer update them too.
+2. The namespace is now `Den\`. Replace `SweetnLeo\Den\` with `Den\` everywhere in the app,
+   including `config/` and `public/index.php`. The package is still `sweetnleo/den`. Sessions, signed
+   links and recorded migrations aren't affected.
+3. Add `bin/console.php` (see [Console](#console)).
+4. Replace `bin/migrate.php` with `php bin/console.php migrate`, in deploy scripts too. It records
+   the app's migrations under `app`. If your script used another name for them, don't switch yet:
+   every file would run again. Keep the old name by setting `MigrateCommand`'s `appSource`:
+
+   ```php
+   // config/container.php
+   MigrateCommand::class => \DI\autowire()
+       ->constructorParameter('sources', \DI\get('den.migrations'))
+       ->constructorParameter('appDir', \DI\string('{den.base_dir}/migrations'))
+       ->constructorParameter('appSource', 'my-old-name'),
+   ```
+5. Run it. The new `den-core` source creates the scheduler's two tables. If you keep your own migration
+   script, add `'den-core' => CoreMigrations::DIR` to its sources.
+6. **Add the cron line** (see [Running it](#running-it)). Login no longer deletes expired sessions and
+   old rate limit hits. Without `schedule:run`, those rows are never cleaned up.
+7. If you catch `PDOException` from `Migrator::migrate()`, catch `RuntimeException` instead. A failed
+   migration now throws one that names the file, with the `PDOException` as its previous exception.
 
 ### From 0.2 to 0.3
 
