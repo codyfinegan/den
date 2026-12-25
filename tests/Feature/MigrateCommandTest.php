@@ -71,6 +71,28 @@ it('looks for the app migrations in <base dir>/migrations, and skips a missing f
         ->and(realpath($baseDir))->toBe(realpath(__DIR__ . '/../Fixture'));
 });
 
+it('adds the scheduler tables to a database from before 0.4, and keeps its data', function () {
+    // Back to where 0.3 left it: den-auth up to 005, and no den-core.
+    $this->database()->exec("
+        DROP TABLE task_runs;
+        DROP TABLE scheduler_lease;
+        DELETE FROM migrations WHERE source = 'den-core';
+    ");
+    $this->createUser('member@example.test', 'correct-horse');
+    $before = ($this->appliedOrder)();
+
+    $result = ($this->console)();
+
+    expect($result['code'])->toBe(Command::SUCCESS)
+        ->and($result['err'])->toBe('')
+        ->and($result['out'])->toEndWith("skipping.\nApplied den-core/001_scheduler.sql\n")
+        ->and(end($before))->toBe('den-auth/005_password_tokens.sql')
+        ->and(($this->appliedOrder)())->toBe([...$before, 'den-core/001_scheduler.sql'])
+        ->and($this->countRows('task_runs'))->toBe(0)
+        ->and($this->countRows('scheduler_lease'))->toBe(0)
+        ->and($this->countRows('users'))->toBe(1);
+});
+
 it("applies Den's sources, then the app's, and prints each file", function () {
     $den = $this->migrationDir(['001_one.sql' => 'CREATE TABLE den_one (id INTEGER) STRICT;']);
     $app = $this->migrationDir([
