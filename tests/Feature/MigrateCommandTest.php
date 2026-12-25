@@ -139,7 +139,7 @@ it('keeps the files before a broken one, and the runner reports the failure', fu
     $result = ($this->result)($runner->run(['migrate'], new Output($this->stdout, $this->stderr)));
 
     expect($result['code'])->toBe(Command::FAILURE)
-        ->and($result['err'])->toStartWith('migrate failed: PDOException: ')
+        ->and($result['err'])->toStartWith('migrate failed: RuntimeException: Migration failed in lib/002_broken.sql')
         ->and(($this->appliedOrder)())->toContain('lib/001_good.sql')
         ->and(($this->appliedOrder)())->not->toContain('lib/002_broken.sql');
 });

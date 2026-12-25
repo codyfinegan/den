@@ -57,7 +57,8 @@ it('rolls back a file that fails part-way, and records nothing', function () {
         '001_broken.sql' => 'CREATE TABLE half_done (id INTEGER) STRICT; CREATE TABLE broken (',
     ]);
 
-    expect(fn () => $this->migrator->migrate(['broken' => $dir]))->toThrow(PDOException::class);
+    expect(fn () => $this->migrator->migrate(['broken' => $dir]))
+        ->toThrow(RuntimeException::class, 'broken/001_broken.sql');
 
     $table = $this->database()
         ->query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'half_done'")

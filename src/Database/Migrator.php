@@ -54,8 +54,12 @@ final class Migrator
                             sprintf('Migration "%s/%s" is empty or unreadable', $sourceName, $baseFile)
                         );
                     }
-                    $this->db->exec($contents);
-                    $this->createMigration($sourceName, $baseFile);
+                    try {
+                        $this->db->exec($contents);
+                        $this->createMigration($sourceName, $baseFile);
+                    } catch (\PDOException $e) {
+                        throw new \RuntimeException("Migration failed in $sourceName/$baseFile", previous: $e);
+                    }
 
                     return true;
                 });
