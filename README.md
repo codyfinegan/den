@@ -1,7 +1,8 @@
 # Den
 
-A small PSR-15 JSON API framework with a kernel, error handling, CORS, SQLite, migrations, console
-commands, scheduled tasks and cookie-session auth.
+A small PSR-15 framework for JSON APIs, with a kernel, error handling, logging, CORS, SQLite,
+migrations, console commands, scheduled tasks, file storage and cookie-session auth. It serves JSON
+and files; [extensions](#extensions) can add more, such as HTML pages.
 
 Den is built on [league/route](https://route.thephpleague.com), [PHP-DI](https://php-di.org),
 [nyholm/psr7](https://github.com/Nyholm/psr7) and
@@ -24,13 +25,13 @@ release:
     { "type": "vcs", "url": "https://github.com/codyfinegan/den" }
   ],
   "require": {
-    "sweetnleo/den": "^0.4"
+    "sweetnleo/den": "^0.5"
   }
 }
 ```
 
-On `0.x`, `^0.4` accepts `0.4.*` only, so it picks up fixes but never a breaking release. Moving to
-the next minor version (`^0.5`) is a deliberate change in the app's `composer.json`; see
+On `0.x`, `^0.5` accepts `0.5.*` only, so it picks up fixes but never a breaking release. Moving to
+the next minor version (`^0.6`) is a deliberate change in the app's `composer.json`; see
 [Upgrading](#upgrading) for what each one needs.
 
 Composer downloads the tag's archive, which leaves out Den's tests and tooling (see
@@ -58,15 +59,19 @@ a tagged release and `composer update sweetnleo/den` in the app.
 `Kernel` takes the app's base directory and expects:
 
 ```
-config/routes.php      returns fn (Router $r): void
+config/routes.php      returns fn (Router $r, ContainerInterface $container): void
 config/container.php   returns an array of PHP-DI definitions (may be empty)
+config/extensions.php  optional: lists the app's extensions (see Extensions)
 public/index.php       new Kernel(<base dir>)->boot()->run()
 bin/console.php        runs commands: migrate, schedule:run and the app's own (see Console)
 migrations/            the app's own .sql files
+var/storage/           stored files, unless STORAGE_PATH is set; keep var/ out of git
 ```
 
-Den loads its own container definitions first and the app's `config/container.php` after them,
-so the app can override anything Den binds.
+Den loads its own container definitions first, then any extensions', then the app's
+`config/container.php`, so the app can override anything Den or an extension binds.
+
+A routes file that doesn't need the container can leave out the second argument.
 
 A minimal `public/index.php`:
 
@@ -99,6 +104,7 @@ try {
 | `ORIGIN_URL`    | yes      | the single frontend origin CORS allows                   |
 | `APP_SECRET`    | yes      | at least 32 random bytes as hex (see below)              |
 | `COOKIE_NAME`   | no       | `__Host-session` when unset; must start with `__Host-`   |
+| `STORAGE_PATH`  | no       | where files are kept; `<base dir>/var/storage` when unset (see [Files](#files)) |
 
 `Config::fromEnv()` reads these and throws, naming every missing variable, if a required one is
 unset or empty. `Kernel` builds it at boot, so a misconfigured app fails on start rather than on
@@ -385,6 +391,36 @@ Or, with the app in Docker Compose, from the host's cron (`-T` because cron has 
   longer one, another cron run can take over and start other due tasks alongside it. The first run
   then stops after its current task and reports it.
 
+## Logging
+
+Den logs through `Psr\Log\LoggerInterface`. Type-hint it to log from the app too:
+
+```php
+$this->logger->error('Payment failed', ['exception' => $exception]);
+```
+
+Den itself logs unhandled exceptions, failed [after-response work](#after-response-work) and failed
+[scheduled tasks](#scheduled-tasks), each with its stack trace. HTTP exceptions such as a `404` aren't logged.
+
+By default it's a [Monolog](https://github.com/Seldaek/monolog) logger that writes to PHP's error log:
+stderr on the command line, and wherever PHP's `error_log` setting points under PHP-FPM. To send logs
+somewhere else, rebind it:
+
+```php
+// config/container.php
+LoggerInterface::class => function (): LoggerInterface {
+    $handler = new StreamHandler('/var/log/app/app.log', Level::Warning);
+    $handler->setFormatter(new LineFormatter()->includeStacktraces());
+
+    return new Logger('app', [$handler]);
+},
+```
+
+- **Keep `includeStacktraces()`.** Without it, Monolog's line format drops the stack trace.
+- **Pass exceptions as `['exception' => $e]`**, the PSR-3 convention, not as part of the message.
+- **Never log request bodies, cookies or tokens.** They hold passwords and sessions.
+- Keep the `error_log()` call in `public/index.php`. If boot fails, there's no container to get a logger from.
+
 ## Auth
 
 ### Tables
@@ -592,6 +628,234 @@ app (logins included) until it gives up. Build the message wherever is convenien
 `send()` after the transaction has returned. If the send then fails, the data is saved and the
 email isn't; decide per feature whether to tell the user, retry or log it.
 
+## Files
+
+Den keeps files through [Flysystem](https://flysystem.thephpleague.com). Type-hint
+`League\Flysystem\FilesystemOperator` to read and write them:
+
+```php
+$this->filesystem->write('reports/2026.csv', $csv);
+```
+
+Files go in `STORAGE_PATH`, or `<base dir>/var/storage` when it's unset. The path must be absolute. The
+folder is created on the first write.
+
+- **Keep the folder outside `public/`**, or the web server hands its files to anyone. In Docker, put it on a
+  volume the PHP user owns, so files survive a redeploy.
+- **Run `schedule:run` and PHP-FPM as the same user.** Files are private (`0600`, in `0700` folders), so another
+  user can't read them. If `var/` doesn't exist yet, it's created as `0700` too.
+- Paths are relative to the storage folder, and one that climbs out of it (`../`) is refused. Don't put symlinks
+  in there: Flysystem follows them when reading, and refuses to list a folder that has one.
+- To keep files somewhere else, such as S3, bind `FilesystemOperator` to a `Filesystem` with another adapter. Set
+  its `visibility` option to private, as Den's does.
+
+### Accepting uploads
+
+`UploadStore` checks an uploaded file, saves it under a random name and returns a `StoredFile` with its
+`path`, `name`, `type` and `size`, for the app to keep in its own table:
+
+```php
+final class AddPhotoController
+{
+    public function __construct(
+        private readonly UploadStore $uploads,
+        private readonly FilesystemOperator $filesystem,
+        private readonly PhotoRepository $photos,
+    ) {
+    }
+
+    public function __invoke(ServerRequestInterface $request): array
+    {
+        // Check permission before storing anything. This route is behind SessionMiddleware.
+        $userId = Session::fromRequest($request)->identity->id;
+
+        $file = $this->uploads->store(
+            $request,
+            field: 'photo',
+            maxBytes: 5 * 1024 * 1024,
+            allowedTypes: ['image/jpeg', 'image/png'],
+        );
+
+        try {
+            $id = $this->photos->add($userId, $file);
+        } catch (\Throwable $exception) {
+            $this->filesystem->delete($file->path);
+            throw $exception;
+        }
+
+        return ['id' => $id, 'name' => $file->name];
+    }
+}
+```
+
+| Problem                                              | Answer         |
+| ---------------------------------------------------- | -------------- |
+| no file, only part of one, or several in one field   | `400`          |
+| over `maxBytes` or PHP's own limits                  | `413`          |
+| a type that isn't allowed, or an empty file          | `415`          |
+| PHP couldn't receive it, or it couldn't be saved     | a logged `500` |
+
+- **Store the file outside any transaction**, then insert its row, as above. Writing a large file inside
+  `Database::transaction()` would block every other write in the app.
+- **The type comes from the file's contents**, never from its name or what the client says. CSV files are
+  detected as `text/plain`.
+- **`name` is the client's own filename.** Show it or download with it, but never use it as a path.
+- **Set the server's limits above `maxBytes`**: PHP's `upload_max_filesize` and `post_max_size`, and the web
+  server's (`client_max_body_size` in nginx).
+- **Turn off `display_errors` and `display_startup_errors` in production.** Otherwise PHP prints a warning when a
+  request is over `post_max_size`, and Den can't send the `413`.
+
+### Sending files
+
+`FileResponder` builds the response for a stored file:
+
+```php
+final class PhotoController
+{
+    public function __construct(
+        private readonly FileResponder $files,
+        private readonly PhotoRepository $photos,
+    ) {
+    }
+
+    public function __invoke(ServerRequestInterface $request, array $args): ResponseInterface
+    {
+        $userId = Session::fromRequest($request)->identity->id;
+        $photo = $this->photos->findForUser((int) $args['id'], $userId) ?? throw new NotFoundException();
+
+        return $this->files->respond($request, $photo->path, $photo->name, inline: true);
+    }
+}
+```
+
+- **It doesn't check permission.** Do that first, and take the path from the app's own data, never from the URL.
+- **Files download by default.** `inline: true` shows one in the browser, but only plain text, PDFs and AVIF, GIF,
+  JPEG, PNG or WebP images. Anything else still downloads, because an uploaded HTML or SVG file can run scripts
+  on the API's origin.
+- Without a filename, the download is named after the stored file.
+- A missing file is a `404`. One that exists but can't be read is a logged `500`.
+- Browsers may keep a copy but must ask before using it, so the permission check runs every time. An unchanged file
+  is then a `304` with no body.
+- Files are sent in small pieces, so a large one doesn't need much memory. Range requests (seeking in a video,
+  resuming a download) aren't supported.
+
+## Extensions
+
+An extension is a Composer package that adds to Den: services, commands, tasks, migrations or routes. There's no
+discovery: an app lists the ones it uses, in order, in `config/extensions.php`:
+
+```php
+<?php
+// config/extensions.php
+
+return [
+    \Acme\Pages\Extension::DEFINITIONS,
+];
+```
+
+Each entry is the path of a PHP-DI definitions file, or an array of definitions. A later extension overrides an
+earlier one, and the app's `config/container.php` overrides them all. The web app and the console both read this file.
+
+If the extension has routes, the app calls its helper, so it stays in control of its URLs:
+
+```php
+// config/routes.php
+return static function (Router $r, ContainerInterface $container): void {
+    \Acme\Pages\Extension::register($r, $container);
+};
+```
+
+An extension's migrations run after Den's and before the app's.
+
+### Writing an extension
+
+This one adds HTML pages under `/pages`, and a command, a task and a migration:
+
+```php
+// src/Extension.php
+final class Extension
+{
+    public const string DEFINITIONS = __DIR__ . '/../config/container.php';
+
+    public static function register(Router $r, ContainerInterface $container): void
+    {
+        $strategy = $container->get(HtmlStrategy::class);
+        $strategy->setContainer($container);
+
+        $r->group('/pages', function (RouteGroup $group): void {
+            $group->get('/{name}', PageController::class);
+        })->setStrategy($strategy);
+    }
+}
+```
+
+```php
+// config/container.php
+return [
+    'den.commands' => \DI\add([CountPagesCommand::class]),
+    'den.tasks' => \DI\add([TidyPagesTask::class]),
+    'den.migrations' => \DI\add(['acme-pages' => __DIR__ . '/../migrations']),
+];
+```
+
+**Always use `\DI\add()` for these three lists.** A plain array replaces Den's, and `migrate` and `schedule:run`
+disappear without an error.
+
+### HTML pages
+
+A controller can return any response, and Den leaves its content type alone. One without a `Content-Type` is
+labelled `application/json`, so always set it.
+
+Errors are JSON unless the routes have a strategy of their own. This one answers them with HTML:
+
+```php
+final class HtmlStrategy extends ApplicationStrategy
+{
+    public function __construct(private readonly HtmlErrors $errors)
+    {
+    }
+
+    public function getThrowableHandler(): MiddlewareInterface
+    {
+        return $this->errors;
+    }
+}
+```
+
+```php
+final class HtmlErrors implements MiddlewareInterface
+{
+    public function __construct(
+        private readonly LoggerInterface $logger,
+        private readonly ResponseFactoryInterface $responseFactory,
+    ) {
+    }
+
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        try {
+            return $handler->handle($request);
+        } catch (HttpException $exception) { // League\Route\Http\Exception
+            $status = $exception->getStatusCode();
+        } catch (\Throwable $exception) {
+            $this->logger->error('Unhandled exception', ['exception' => $exception]);
+            $status = 500;
+        }
+
+        $response = $this->responseFactory->createResponse($status)->withHeader('Content-Type', 'text/html');
+        $response->getBody()->write("<h1>Error {$status}</h1>");
+
+        return $response;
+    }
+}
+```
+
+- **Log unexpected exceptions yourself**, as above. Den's logging is in the JSON strategy this one replaces.
+- **Never show an exception's message.** It can hold queries, paths or other private details.
+- **Call `setContainer()`** on the strategy, as `register()` does. Without it, the router can't build controllers or
+  middleware that have constructor arguments.
+- An unknown URL or a wrong method is still a JSON error, even under `/pages`, because no route matched.
+
 ## Signed links
 
 A signed link lets someone act as a subject (usually a member) for one narrow purpose without
@@ -700,6 +964,19 @@ $mailer->sent();  // every message, oldest first
 $mailer->reset();
 ```
 
+Point file storage at a temporary folder with `StorageConfig`, and read the logs with Monolog's `TestHandler`:
+
+```php
+$log = new TestHandler();
+$app = new Kernel($baseDir, $config, containerDefinitions: [
+    StorageConfig::class => new StorageConfig($temporaryDir),
+    LoggerInterface::class => new Logger('test', [$log]),
+])->boot();
+
+// ... make a request that fails ...
+expect($log->hasErrorRecords())->toBeTrue();
+```
+
 ### After-response work
 
 `Den\Http\AfterResponse` holds work to do once the response has gone: inject it and call
@@ -721,8 +998,10 @@ expect($mailer->sent())->toHaveCount(1);
 ## Other building blocks
 
 - **Errors.** League route's HTTP exceptions become JSON responses with their status, such as
-  `{"status_code": 404, "reason_phrase": "Not Found"}`. Any other exception is logged and becomes
-  a `500` with no details.
+  `{"status_code": 404, "reason_phrase": "Not Found"}`. Any other exception is [logged](#logging)
+  and becomes a `500` with no details.
+- **Responses.** A controller returns an array or object, sent as JSON, or a PSR-7 response, sent as it is. Bodies
+  are streamed in small pieces, and `HEAD`, `204` and `304` responses are sent without one.
 - **CORS.** One allowed origin (`ORIGIN_URL`), with credentials. Preflights are answered with the
   allowed methods (`GET, POST, PUT, PATCH, DELETE`) and headers (`Content-Type, X-CSRF-Token`). Any
   request other than `GET`, `HEAD` or `OPTIONS` from another origin is refused with `403` before it
@@ -737,6 +1016,18 @@ expect($mailer->sent())->toHaveCount(1);
   commits, and returns its result, or rolls back and rethrows. Transactions don't nest.
 
 ## Upgrading
+
+### From 0.4 to 0.5
+
+1. Change the constraint to `"sweetnleo/den": "^0.5"` and run `composer update sweetnleo/den -W`. This adds
+   Flysystem and Monolog.
+2. Add `var/` to the app's `.gitignore` if it will store files (see [Files](#files)).
+3. Logs still go to PHP's error log, but in Monolog's format. Check anything that parses them, or
+   [rebind the logger](#logging).
+4. If you build these by hand rather than through the container: `AfterResponse`, `ErrorSafeJsonStrategy` and
+   `ScheduleRunCommand` now need a logger, and `ResponseEmitter::emit()` needs the request method.
+
+There are no new migrations or required environment variables.
 
 ### From 0.3 to 0.4
 
