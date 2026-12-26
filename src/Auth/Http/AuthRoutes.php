@@ -11,9 +11,6 @@ use League\Route\Router;
 /**
  * Registers Den's auth routes. Apps call it from their own config/routes.php; Den never calls it,
  * so an app can leave the routes out or write them by hand.
- *
- * Den's controllers read the parsed JSON body, so the app must also add JsonParseMiddleware
- * to the router.
  */
 final class AuthRoutes
 {
