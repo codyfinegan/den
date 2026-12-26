@@ -20,6 +20,12 @@ use Den\Mail\Mailer;
 use Den\Mail\SymfonyMailer;
 use Den\Scheduler\ScheduleRunCommand;
 use Den\Scheduler\TaskList;
+use Den\Storage\StorageConfig;
+use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemOperator;
+use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\Flysystem\UnixVisibility\PortableVisibilityConverter;
+use League\Flysystem\Visibility;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\ErrorLogHandler;
 use Monolog\Logger;
@@ -64,6 +70,13 @@ return [
     },
 
     MailConfig::class => fn() => MailConfig::fromEnv(),
+    StorageConfig::class => fn(ContainerInterface $c) => StorageConfig::fromEnv($c->get('den.base_dir')),
+    // Apps type-hint FilesystemOperator and can rebind it to move to S3 or another disk
+    FilesystemOperator::class => function (StorageConfig $config): FilesystemOperator {
+        $converter = new PortableVisibilityConverter(defaultForDirectories: Visibility::PRIVATE);
+        $adapter = new LocalFilesystemAdapter($config->storagePath, $converter, lazyRootCreation: true);
+        return new Filesystem($adapter, ['visibility' => Visibility::PRIVATE]);
+    },
     TransportInterface::class => fn(MailConfig $config) => Transport::fromDsn($config->mailerDsn),
     Mailer::class => \DI\get(SymfonyMailer::class),
 
