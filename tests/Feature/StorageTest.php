@@ -10,8 +10,7 @@ use League\Flysystem\Visibility;
 
 beforeEach(function () {
     // The storage folder sits inside a throwaway one, so a test can look for files that escaped it.
-    $this->dir = sys_get_temp_dir() . '/den-storage-' . bin2hex(random_bytes(4));
-    mkdir($this->dir);
+    $this->dir = $this->tempDir();
     $this->root = $this->dir . '/var/storage';
 
     // Den's own binding, pointed at the given folder.
@@ -29,17 +28,6 @@ beforeEach(function () {
 
         return decoct(fileperms($this->root . '/' . $path) & 0777);
     };
-});
-
-afterEach(function () {
-    $entries = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($this->dir, FilesystemIterator::SKIP_DOTS),
-        RecursiveIteratorIterator::CHILD_FIRST,
-    );
-    foreach ($entries as $entry) {
-        $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
-    }
-    rmdir($this->dir);
 });
 
 it('stores files in the configured folder', function () {

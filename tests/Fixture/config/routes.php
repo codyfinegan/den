@@ -11,6 +11,7 @@ use Den\Auth\Session;
 use Den\Security\SignedLink;
 use Tests\Support\ContentController;
 use Tests\Support\DeferringController;
+use Tests\Support\FileController;
 
 return static function (Router $r): void {
     AuthRoutes::register($r);
@@ -44,6 +45,9 @@ return static function (Router $r): void {
 
     // Test-only: calendar, HTML and image responses, and errors on the same route.
     $r->get('/content/{kind}', ContentController::class);
+
+    // Test-only: sends a stored file through FileResponder.
+    $r->get('/files/{path}', FileController::class);
 
     // Test-only: leaves an email on the after-response queue.
     $r->post('/deferred', DeferringController::class);

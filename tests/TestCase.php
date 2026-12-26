@@ -24,6 +24,9 @@ use Den\Mail\Mailer;
 use Den\Security\SubjectKeys;
 use Den\Testing\FrozenClock;
 use Den\Testing\InMemoryMailer;
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use Tests\Support\ArraySubjectKeys;
 use UnexpectedValueException;
 
@@ -44,7 +47,7 @@ abstract class TestCase extends BaseTestCase
     public InMemoryMailer $mailer;
     public ArraySubjectKeys $subjectKeys;
 
-    /** @var list<string> Directories from migrationDir(), removed in tearDown(). */
+    /** @var list<string> Directories from tempDir(), removed in tearDown(). */
     private array $tempDirs = [];
 
     protected function setUp(): void
@@ -80,11 +83,31 @@ abstract class TestCase extends BaseTestCase
         }
 
         foreach ($this->tempDirs as $dir) {
-            array_map('unlink', glob($dir . '/*') ?: []);
+            $entries = new RecursiveIteratorIterator(
+                new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS),
+                RecursiveIteratorIterator::CHILD_FIRST,
+            );
+            foreach ($entries as $entry) {
+                $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+            }
             rmdir($dir);
         }
 
         parent::tearDown();
+    }
+
+    /**
+     * An empty throwaway directory, removed with everything in it after the test.
+     *
+     * @throws RandomException
+     */
+    public function tempDir(): string
+    {
+        $dir = sys_get_temp_dir() . '/den-dir-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        $this->tempDirs[] = $dir;
+
+        return $dir;
     }
 
     /**
@@ -95,9 +118,7 @@ abstract class TestCase extends BaseTestCase
      */
     public function migrationDir(array $files): string
     {
-        $dir = sys_get_temp_dir() . '/den-migrations-' . bin2hex(random_bytes(4));
-        mkdir($dir);
-        $this->tempDirs[] = $dir;
+        $dir = $this->tempDir();
 
         foreach ($files as $name => $sql) {
             file_put_contents($dir . '/' . $name, $sql);
