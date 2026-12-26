@@ -7,6 +7,7 @@
     "php": "^8.5",
     "ext-pdo": "*",
     "league/flysystem": "^3.36",
+    "league/mime-type-detection": "^1.17",
     "league/route": "^7.0",
     "monolog/monolog": "^3.14",
     "nyholm/psr7": "^1.8",
